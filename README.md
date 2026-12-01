@@ -113,6 +113,8 @@ ALB 에 "이 호스트 이름은 DailyNews 서버의 MHz API 로" 규칙만 추�
    조건 `호스트 헤더 = mhz.api.adpilot.co.kr` → 2번 대상 그룹으로 전달. 우선순위는 기존 규칙보다 앞(숫자 작게)
 5. 확인: `curl https://mhz.api.adpilot.co.kr/health` → `{"ok":true}`
 
+> 2026-11-26 실제 구성: ALB 가 이 서버 nginx(80)로 보내고, nginx 의 `server_name mhz.api.adpilot.co.kr` 블록이 `127.0.0.1:4100` 으로 넘긴다(`deploy/nginx-mhz.conf` 의 location 부분, certbot 불필요). 이 경우 `MHZ_BIND` 는 127.0.0.1 그대로 둔다.
+
 ALB 를 쓰지 않고 이 서버 nginx 로 받으려면 DNS 를 이 서버 공인 IP 로 바꾸고 `deploy/nginx-mhz.conf` + certbot 을 쓴다.
 
 ### 로컬 개발 (도커 없이)
