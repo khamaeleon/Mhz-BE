@@ -42,4 +42,5 @@
   - 로그인: `.env` 의 `ADMIN_PASSWORD`(8자 이상, 없으면 /admin 404). 서명 쿠키 세션 12시간(HttpOnly·SameSite=Strict·Path=/admin, https 면 Secure), 비밀번호를 바꾸면 세션 전부 무효. 로그인 실패 IP당 15분 10회 제한, 쓰기 요청은 Origin 검사. 새 의존성 없음.
   - 저장은 app_config upsert. 앱은 실행 시 /config 를 1회 읽고, /config 응답 캐시가 5분이라 최대 5분 + 앱 재실행 뒤 반영.
   - 로컬 검증(PGlite 소켓 서버 + 실제 server.js): 로그인 실패/성공, 미로그인 401, 잘못된 값 400, 저장 → /config 반영, 다른 Origin 403, 광고 응답 확인, 공개 API 헤더 영향 없음.
+- 테스트 APK 배포(2026-12-01): 공개 페이지 `https://mhz.api.adpilot.co.kr/download`(로그인 없음, 내려받기 버튼 + PC 용 QR, noindex) · `/download/mhz.apk` · `/download/info`. 파일은 어드민 'APK 배포' 탭에서 올린다(768KB 조각 업로드 — 앞단 nginx 기본 1MB 요청 제한을 피하려고, 첫 조각 zip 시그니처 확인, 최대 300MB, 다 받으면 교체). 저장 위치는 `APK_DIR`(기본 `/app/downloads`) = docker-compose 의 이름 있는 볼륨 `apk`(Dockerfile 이 폴더를 node 소유로 만들어 둠). 코드: `src/download/`(store.js·routes.js·page.html). QR 은 cdnjs 의 qrcodejs 1.0.0(어드민·다운로드 페이지 CSP 에 cdnjs 허용). 로컬 검증: 42.7MB APK 조각 업로드 → 내려받은 파일 sha256 일치, 인증 없음 401, zip 아님 400, 큰 조각 413.
 - 다음: 앱 실기기 확인, 3사 외 방송사 편성·선곡 원본 조사

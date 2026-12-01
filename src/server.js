@@ -10,10 +10,12 @@
 // GET /config                       최소 앱 버전, 긴급 공지
 // GET /notices, GET /faqs           공지사항, FAQ
 // /admin                            어드민 웹페이지·API (src/admin/routes.js, ADMIN_PASSWORD 가 있을 때만)
+// /download                         테스트용 Android APK 다운로드 페이지 (src/download/routes.js)
 
 import Fastify from 'fastify';
 
 import adminRoutes from './admin/routes.js';
+import downloadRoutes from './download/routes.js';
 import { pool, query, queryOne } from './db.js';
 
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' } });
@@ -188,6 +190,7 @@ app.get('/faqs', async (_req, reply) => {
 });
 
 await app.register(adminRoutes);
+await app.register(downloadRoutes);
 
 app.setErrorHandler((err, req, reply) => {
   req.log.error(err);

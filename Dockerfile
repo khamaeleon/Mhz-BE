@@ -10,6 +10,9 @@ COPY src ./src
 COPY scripts ./scripts
 COPY db ./db
 
+# 테스트 APK 보관 폴더(docker-compose 의 apk 볼륨). 볼륨을 처음 만들 때 이 소유자(node)를 물려받는다
+RUN mkdir -p /app/downloads && chown node:node /app/downloads
+
 USER node
 EXPOSE 4100
 CMD ["node", "src/server.js"]

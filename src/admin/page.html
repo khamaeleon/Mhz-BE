@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, nofollow" />
 <title>메가헤르츠 어드민</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
   :root {
     --bg: #0e0e12; --surface: #1a1a21; --surface2: #23232c; --border: #2f2f3a;
@@ -67,6 +68,11 @@
   .switch input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
   @media (max-width: 560px) { .grid2 { grid-template-columns: 1fr; } }
+  #apkQrWrap { margin-top: 14px; }
+  #apkQr { display: inline-block; background: #fff; padding: 12px; border-radius: 10px; }
+  #apkQr img, #apkQr canvas { display: block; }
+  input[type=file] { color: var(--sub); font-size: 13px; }
+  progress { width: 100%; margin-top: 12px; accent-color: var(--primary); }
   #login { max-width: 360px; margin: 12vh auto 0; }
   .hidden { display: none !important; }
 </style>
@@ -91,7 +97,31 @@
     <nav class="tabs" role="tablist">
       <button type="button" role="tab" data-tab="ads" aria-selected="true">광고 설정</button>
       <button type="button" role="tab" data-tab="channels" aria-selected="false">채널</button>
+      <button type="button" role="tab" data-tab="apk" aria-selected="false">APK 배포</button>
     </nav>
+
+    <div data-panel="apk" class="hidden">
+      <section>
+        <h2>테스트 APK 배포</h2>
+        <p class="desc">올린 APK는 공개 다운로드 페이지에서 누구나 받을 수 있어요(주소를 아는 사람만 찾아올 수 있고, 검색엔진에는 노출하지 않아요). 새로 올리면 이전 파일을 바꿔요.</p>
+        <div id="apkCurrent" class="desc"></div>
+        <div id="apkLink" class="hidden">
+          <div class="row"><input type="text" id="apkUrl" readonly /><button type="button" id="apkCopy">주소 복사</button></div>
+          <div id="apkQrWrap"><div id="apkQr"></div><div class="hint">휴대폰 카메라로 찍으면 다운로드 페이지가 열려요.</div></div>
+        </div>
+      </section>
+      <section>
+        <h2>새 APK 올리기</h2>
+        <form id="apkForm">
+          <label for="apkFile">APK 파일</label>
+          <input type="file" id="apkFile" accept=".apk,application/vnd.android.package-archive" required />
+          <label for="apkVersion">버전</label>
+          <input type="text" id="apkVersion" placeholder="예: 1.0.0 (2)" required />
+          <progress id="apkProgress" max="1" value="0" class="hidden"></progress>
+          <div class="actions"><span class="msg" data-msg></span><button class="primary">올리기</button></div>
+        </form>
+      </section>
+    </div>
 
     <div data-panel="channels" class="hidden">
       <section>
@@ -242,6 +272,7 @@
     document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== name));
     try { localStorage.setItem('mhz-admin-tab', name); } catch {}
     if (name === 'channels') loadChannels();
+    if (name === 'apk') loadApk();
   }
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => selectTab(b.dataset.tab)));
 
@@ -306,6 +337,77 @@
     summarize();
   }
 
+  /* ---------- 테스트 APK ---------- */
+  const fmtMb = (n) => (n / 1024 / 1024).toFixed(1) + 'MB';
+  function showApk(apk) {
+    if (!apk) {
+      $('#apkCurrent').textContent = '아직 올린 APK가 없어요.';
+      $('#apkLink').classList.add('hidden');
+      return;
+    }
+    const date = new Date(apk.uploadedAt).toLocaleString('ko-KR');
+    $('#apkCurrent').textContent = `지금 파일: 버전 ${apk.version} · ${fmtMb(apk.size)} · ${date} 올림`;
+    const url = location.origin + '/download';
+    $('#apkUrl').value = url;
+    $('#apkLink').classList.remove('hidden');
+    const box = $('#apkQr');
+    if (!box.dataset.done) {
+      try {
+        new QRCode(box, { text: url, width: 180, height: 180 });
+        box.dataset.done = '1';
+      } catch {
+        $('#apkQrWrap').classList.add('hidden');
+      }
+    }
+  }
+  async function loadApk() {
+    try {
+      showApk((await api('/apk')).apk);
+    } catch (err) {
+      $('#apkCurrent').textContent = '✕ ' + err.message;
+    }
+  }
+  $('#apkCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('#apkUrl').value); $('#apkCopy').textContent = '복사했어요'; }
+    catch { $('#apkUrl').select(); }
+  });
+  $('#apkForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const file = $('#apkFile').files[0];
+    const btn = $('button.primary', form);
+    const bar = $('#apkProgress');
+    if (!file) return;
+    btn.disabled = true;
+    bar.classList.remove('hidden');
+    bar.value = 0;
+    message(form, '올리는 중…', true);
+    try {
+      const { id, chunkSize } = await api('/apk/start', { method: 'POST', body: { size: file.size, version: $('#apkVersion').value.trim() } });
+      for (let offset = 0; offset < file.size; offset += chunkSize) {
+        const res = await fetch(`/admin/api/apk/chunk?id=${id}&offset=${offset}`, {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/octet-stream' },
+          body: file.slice(offset, offset + chunkSize),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `오류 (HTTP ${res.status})`);
+        bar.value = data.received / file.size;
+        message(form, `올리는 중… ${fmtMb(data.received)} / ${fmtMb(file.size)}`, true);
+      }
+      const { apk } = await api('/apk/finish', { method: 'POST', body: { id } });
+      showApk(apk);
+      form.reset();
+      message(form, '올렸어요. 다운로드 페이지에 바로 반영돼요', true);
+    } catch (err) {
+      message(form, err.message, false);
+    } finally {
+      btn.disabled = false;
+      bar.classList.add('hidden');
+    }
+  });
+
   async function load() {
     const { settings, channels } = await api('/settings');
     renderChannels(channels);
@@ -314,7 +416,7 @@
     show('app');
     let tab = 'ads';
     try { tab = localStorage.getItem('mhz-admin-tab') || 'ads'; } catch {}
-    selectTab(tab === 'channels' ? 'channels' : 'ads');
+    selectTab(['channels', 'apk'].includes(tab) ? tab : 'ads');
   }
 
   function bindSave(form, key) {

@@ -6,6 +6,11 @@
 // GET  /admin/api/settings            고칠 수 있는 설정(audio_ads, admob_units) — 빠진 항목은 기본값 + 채널 목록
 // PUT  /admin/api/settings/:key       설정 저장 (검사 후 app_config 에 upsert)
 // GET  /admin/api/audio-ad-test?mediaScriptNo=   oaple 광고 응답 확인(노출 보고는 하지 않음)
+// GET  /admin/api/apk                 지금 올라간 테스트 APK 정보
+// POST /admin/api/apk/start {size, version} → {id, chunkSize}   APK 올리기 시작
+// PUT  /admin/api/apk/chunk?id=&offset=  (application/octet-stream, 768KB 이하) 조각 이어 붙이기
+// POST /admin/api/apk/finish {id}     다 받았으면 공개 다운로드(GET /download)의 파일을 바꾼다
+//   조각으로 나누는 이유: 앞단 nginx 의 요청 크기 제한(기본 1MB)을 설정 변경 없이 피하려고
 // GET  /admin/api/channels            채널 목록(활성 여부 포함)
 // PUT  /admin/api/channels/:id {is_active}   채널 켜기/끄기 — 끄면 GET /channels·검색·수집에서 빠지고 앱 목록에서 숨는다
 //
@@ -17,6 +22,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { query } from '../db.js';
+import { appendChunk, CHUNK_MAX, currentApk, finishUpload, startUpload } from '../download/store.js';
 import { DEFAULTS, EDITABLE_KEYS, validate, withDefaults } from './settings.js';
 
 const PAGE = readFileSync(new URL('./page.html', import.meta.url), 'utf8');
@@ -95,7 +101,7 @@ export default async function adminRoutes(app) {
   app.get('/admin', async (_req, reply) => {
     reply.header(
       'content-security-policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     );
     return reply.type('text/html; charset=utf-8').send(PAGE);
   });
@@ -203,5 +209,35 @@ export default async function adminRoutes(app) {
     const mediaUrl = text('MediaFile');
     if (!mediaUrl) return { ok: false, message: '지금 내려줄 광고가 없어요(빈 응답)' };
     return { ok: true, title: text('AdTitle'), duration: text('Duration'), mediaUrl };
+  });
+
+  /* ---------- 테스트 APK 올리기 ---------- */
+
+  // 조각은 바이너리 그대로 받는다(이 플러그인 안에서만)
+  app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: CHUNK_MAX + 1024 }, (_req, body, done) =>
+    done(null, body),
+  );
+
+  app.get('/admin/api/apk', async () => ({ apk: await currentApk() }));
+
+  app.post('/admin/api/apk/start', async (req, reply) => {
+    const r = await startUpload({ size: req.body?.size, version: req.body?.version });
+    if (r.error) return reply.code(400).send({ error: r.error });
+    return r;
+  });
+
+  app.put('/admin/api/apk/chunk', async (req, reply) => {
+    const id = String(req.query.id ?? '');
+    const offset = Number(req.query.offset);
+    const r = await appendChunk(id, offset, req.body);
+    if (r.error) return reply.code(400).send({ error: r.error });
+    return r;
+  });
+
+  app.post('/admin/api/apk/finish', async (req, reply) => {
+    const r = await finishUpload(String(req.body?.id ?? ''));
+    if (r.error) return reply.code(400).send({ error: r.error });
+    req.log.info({ ip: clientIp(req), apk: r.meta }, '어드민 APK 올림');
+    return { ok: true, apk: r.meta };
   });
 }
