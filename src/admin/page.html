@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>메가헤르츠 어드민</title>
+<style>
+  :root {
+    --bg: #0e0e12; --surface: #1a1a21; --surface2: #23232c; --border: #2f2f3a;
+    --text: #f2f2f5; --sub: #9a9aa8; --primary: #ff4d6d; --ok: #3ddc97; --err: #ff6b6b;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 17px; margin: 0; }
+  header h1 span { color: var(--primary); }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 80px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 20px; }
+  section h2 { font-size: 16px; margin: 0 0 4px; }
+  .desc { color: var(--sub); font-size: 13px; margin: 0 0 16px; }
+  fieldset { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin: 0 0 14px; }
+  legend { padding: 0 6px; font-weight: 700; font-size: 14px; }
+  label { display: block; font-size: 13px; color: var(--sub); margin: 10px 0 4px; }
+  input[type=text], input[type=number], input[type=password] {
+    width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--text); font: inherit; font-size: 14px;
+  }
+  input:focus { outline: 2px solid var(--primary); outline-offset: -1px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row input { flex: 1; }
+  .toggle { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 14px; margin: 0; cursor: pointer; }
+  .toggle input { width: 18px; height: 18px; accent-color: var(--primary); }
+  button { border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: var(--surface2); color: var(--text); white-space: nowrap; }
+  button.primary { background: var(--primary); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .actions { display: flex; align-items: center; gap: 12px; justify-content: flex-end; margin-top: 8px; }
+  .msg { font-size: 13px; }
+  .msg.ok { color: var(--ok); } .msg.err { color: var(--err); }
+  .test { font-size: 12px; color: var(--sub); margin-top: 6px; word-break: break-all; }
+  .hint { font-size: 12px; color: var(--sub); margin-top: 4px; }
+  .channels { margin-top: 6px; border: 1px solid var(--border); border-radius: 8px; max-height: 520px; overflow: auto; }
+  .ch { display: grid; grid-template-columns: 150px 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--border); }
+  .ch:first-child { border-top: 0; }
+  .ch .name { font-size: 13px; line-height: 1.3; }
+  .ch .name small { display: block; color: var(--sub); font-size: 11px; }
+  .ch input { padding: 7px 10px; font-size: 13px; }
+  .ch button { padding: 7px 10px; font-size: 12px; }
+  .ch .test { grid-column: 2 / 4; margin-top: 0; }
+  .ch .test:empty { display: none; }
+  @media (max-width: 560px) { .ch { grid-template-columns: 1fr auto; } .ch .name { grid-column: 1 / 3; } .ch .test { grid-column: 1 / 3; } }
+  .tabs { display: flex; gap: 6px; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
+  .tabs button { background: none; border-radius: 0; padding: 10px 14px; color: var(--sub); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs button[aria-selected=true] { color: var(--text); border-bottom-color: var(--primary); }
+  .chlist .item { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-top: 1px solid var(--border); }
+  .chlist .item:first-child { border-top: 0; }
+  .chlist .item .name { flex: 1; font-size: 14px; }
+  .chlist .item .name small { display: block; color: var(--sub); font-size: 12px; }
+  .chlist .item.off .name { color: var(--sub); }
+  .switch { position: relative; width: 44px; height: 26px; flex: none; }
+  .switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+  .switch span { position: absolute; inset: 0; border-radius: 13px; background: var(--surface2); border: 1px solid var(--border); transition: background .15s; }
+  .switch span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--sub); transition: transform .15s, background .15s; }
+  .switch input:checked + span { background: var(--primary); border-color: var(--primary); }
+  .switch input:checked + span::after { transform: translateX(18px); background: #fff; }
+  .switch input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  @media (max-width: 560px) { .grid2 { grid-template-columns: 1fr; } }
+  #login { max-width: 360px; margin: 12vh auto 0; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>MHz</span> 메가헤르츠 어드민</h1>
+  <button id="logout" class="hidden">로그아웃</button>
+</header>
+
+<main>
+  <section id="login" class="hidden">
+    <h2>로그인</h2>
+    <p class="desc">관리자 비밀번호를 넣어 주세요.</p>
+    <form id="loginForm">
+      <input type="password" id="password" autocomplete="current-password" placeholder="비밀번호" required />
+      <div class="actions"><span class="msg" id="loginMsg"></span><button class="primary">로그인</button></div>
+    </form>
+  </section>
+
+  <div id="app" class="hidden">
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="ads" aria-selected="true">광고 설정</button>
+      <button type="button" role="tab" data-tab="channels" aria-selected="false">채널</button>
+    </nav>
+
+    <div data-panel="channels" class="hidden">
+      <section>
+        <h2>채널 활성화</h2>
+        <p class="desc">끄면 앱의 채널 목록·검색·편성 탭에서 숨고, 서버의 편성·선곡 수집도 멈춰요. 바꾸면 바로 저장되고 앱에는 1~2분 안에 반영돼요(이미 듣고 있던 사람은 계속 들어요).</p>
+        <p class="desc" id="chSummary"></p>
+        <div class="chlist" id="chList"></div>
+      </section>
+    </div>
+
+    <div data-panel="ads">
+    <section>
+      <h2>오디오 광고 (oaple)</h2>
+      <p class="desc">지면 ID(mediaScriptNo)는 oaple 광고 요청 주소의 <code>mediaScriptNo=</code> 값이에요. 저장하면 앱을 다시 실행할 때부터 반영돼요(서버 캐시 최대 5분).</p>
+      <form id="audioForm">
+        <fieldset>
+          <legend>시작 광고(인트로)</legend>
+          <label class="toggle"><input type="checkbox" name="launch.enabled" /> 사용</label>
+          <label for="launchId">지면 ID</label>
+          <div class="row">
+            <input type="text" id="launchId" name="launch.media_script_no" spellcheck="false" />
+            <button type="button" data-test="launchId">응답 확인</button>
+          </div>
+          <div class="test" data-result="launchId"></div>
+        </fieldset>
+        <fieldset>
+          <legend>채널 재생 전 광고(프리롤)</legend>
+          <label class="toggle"><input type="checkbox" name="preroll.enabled" /> 사용</label>
+          <label for="prerollId">기본 지면 ID</label>
+          <div class="row">
+            <input type="text" id="prerollId" name="preroll.media_script_no" spellcheck="false" />
+            <button type="button" data-test="prerollId">응답 확인</button>
+            <button type="button" id="applyAll">모든 채널에 적용</button>
+          </div>
+          <div class="test" data-result="prerollId"></div>
+          <div class="hint">아래 채널별 칸을 비워 두면 이 기본 지면 ID를 써요.</div>
+          <label>채널별 지면 ID</label>
+          <div class="channels" id="prerollChannels"></div>
+          <label for="interval">횟수 제한 (초)</label>
+          <input type="number" id="interval" name="preroll.min_interval_sec" min="0" max="86400" step="1" />
+          <div class="hint">직전 광고가 끝나고 이 시간 안에 다시 채널을 고르면 광고 없이 바로 재생해요. 0이면 매번 재생.</div>
+        </fieldset>
+        <div class="actions"><span class="msg" data-msg></span><button class="primary">저장</button></div>
+      </form>
+    </section>
+
+    <section>
+      <h2>AdMob 광고 단위</h2>
+      <p class="desc">영역별 광고 단위 ID(<code>ca-app-pub-…/…</code>)예요. 앱 ID는 앱 빌드에 들어가서 여기서 바꿀 수 없어요. 개발 빌드는 항상 구글 테스트 광고를 써요.</p>
+      <form id="admobForm">
+        <fieldset>
+          <legend>LIVE 탭 네이티브 광고</legend>
+          <div class="grid2">
+            <div><label>iOS</label><input type="text" name="live_native.ios" spellcheck="false" /></div>
+            <div><label>Android</label><input type="text" name="live_native.android" spellcheck="false" /></div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>편성 탭 배너</legend>
+          <div class="grid2">
+            <div><label>iOS</label><input type="text" name="schedule_banner.ios" spellcheck="false" /></div>
+            <div><label>Android</label><input type="text" name="schedule_banner.android" spellcheck="false" /></div>
+          </div>
+        </fieldset>
+        <div class="actions"><span class="msg" data-msg></span><button class="primary">저장</button></div>
+      </form>
+    </section>
+    </div>
+  </div>
+</main>
+
+<script>
+  const $ = (s, el = document) => el.querySelector(s);
+
+  async function api(path, opts = {}) {
+    const res = await fetch('/admin/api' + path, {
+      credentials: 'same-origin',
+      headers: opts.body ? { 'content-type': 'application/json' } : {},
+      ...opts,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && path !== '/login') { show('login'); throw new Error(data.error || '로그인이 필요해요'); }
+    if (!res.ok) throw new Error(data.error || `오류 (HTTP ${res.status})`);
+    return data;
+  }
+
+  function show(view) {
+    $('#login').classList.toggle('hidden', view !== 'login');
+    $('#app').classList.toggle('hidden', view !== 'app');
+    $('#logout').classList.toggle('hidden', view !== 'app');
+    if (view === 'login') $('#password').focus();
+  }
+
+  /* 'a.b' 이름의 입력칸 ↔ 중첩 객체 */
+  function fill(form, obj) {
+    for (const el of form.elements) {
+      if (!el.name) continue;
+      const v = el.name.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+      if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '';
+    }
+  }
+  function read(form) {
+    const out = {};
+    for (const el of form.elements) {
+      if (!el.name) continue;
+      const keys = el.name.split('.');
+      let o = out;
+      keys.slice(0, -1).forEach((k) => (o = o[k] ??= {}));
+      o[keys.at(-1)] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value.trim();
+    }
+    return out;
+  }
+  function message(form, text, ok) {
+    const m = $('[data-msg]', form);
+    m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err');
+  }
+
+  /* 채널별 프리롤 지면 입력칸 (이름 preroll.channels.<채널 id>) */
+  function renderChannels(channels) {
+    const box = $('#prerollChannels');
+    box.replaceChildren();
+    for (const c of channels) {
+      const key = 'ch_' + c.id;
+      const row = document.createElement('div');
+      row.className = 'ch';
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = c.name;
+      const sub = document.createElement('small');
+      sub.textContent = c.id + (c.is_active ? '' : ' · 비활성');
+      name.append(sub);
+      const input = document.createElement('input');
+      input.type = 'text'; input.id = key; input.name = 'preroll.channels.' + c.id; input.spellcheck = false;
+      input.placeholder = '비우면 기본 지면 ID';
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.dataset.test = key; btn.textContent = '응답 확인';
+      const result = document.createElement('div');
+      result.className = 'test'; result.dataset.result = key;
+      row.append(name, input, btn, result);
+      box.append(row);
+    }
+  }
+
+  /* ---------- 탭 ---------- */
+  function selectTab(name) {
+    document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+    document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== name));
+    try { localStorage.setItem('mhz-admin-tab', name); } catch {}
+    if (name === 'channels') loadChannels();
+  }
+  document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => selectTab(b.dataset.tab)));
+
+  /* ---------- 채널 활성화 ---------- */
+  const BROADCASTER = { kbs: 'KBS', mbc: 'MBC', sbs: 'SBS', ebs: 'EBS' };
+  function summarize() {
+    const all = document.querySelectorAll('#chList input');
+    const on = [...all].filter((el) => el.checked).length;
+    $('#chSummary').textContent = `켜진 채널 ${on} / 전체 ${all.length}`;
+  }
+  async function loadChannels() {
+    const box = $('#chList');
+    box.textContent = '불러오는 중…';
+    let channels;
+    try {
+      ({ channels } = await api('/channels'));
+    } catch (err) {
+      box.textContent = '✕ ' + err.message;
+      return;
+    }
+    box.replaceChildren();
+    for (const c of channels) {
+      const item = document.createElement('div');
+      item.className = 'item' + (c.is_active ? '' : ' off');
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = c.name;
+      const sub = document.createElement('small');
+      const freq = c.frequency ? ` · ${c.frequency_band ?? ''} ${c.frequency}` : '';
+      sub.textContent = `${c.id} · ${BROADCASTER[c.broadcaster] ?? c.broadcaster.toUpperCase()}${freq}`;
+      name.append(sub);
+      const msg = document.createElement('span');
+      msg.className = 'msg';
+      const sw = document.createElement('label');
+      sw.className = 'switch';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = c.is_active;
+      input.setAttribute('aria-label', `${c.name} 사용`);
+      sw.append(input, document.createElement('span'));
+      input.addEventListener('change', async () => {
+        const want = input.checked;
+        input.disabled = true;
+        msg.textContent = '';
+        try {
+          await api('/channels/' + encodeURIComponent(c.id), { method: 'PUT', body: { is_active: want } });
+          item.classList.toggle('off', !want);
+          msg.textContent = want ? '켰어요' : '껐어요';
+          msg.className = 'msg ok';
+        } catch (err) {
+          input.checked = !want;
+          msg.textContent = err.message;
+          msg.className = 'msg err';
+        } finally {
+          input.disabled = false;
+          summarize();
+        }
+      });
+      item.append(name, msg, sw);
+      box.append(item);
+    }
+    summarize();
+  }
+
+  async function load() {
+    const { settings, channels } = await api('/settings');
+    renderChannels(channels);
+    fill($('#audioForm'), settings.audio_ads);
+    fill($('#admobForm'), settings.admob_units);
+    show('app');
+    let tab = 'ads';
+    try { tab = localStorage.getItem('mhz-admin-tab') || 'ads'; } catch {}
+    selectTab(tab === 'channels' ? 'channels' : 'ads');
+  }
+
+  function bindSave(form, key) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('button.primary', form);
+      btn.disabled = true;
+      try {
+        const { value } = await api('/settings/' + key, { method: 'PUT', body: read(form) });
+        fill(form, value);
+        message(form, '저장했어요 ' + new Date().toLocaleTimeString('ko-KR'), true);
+      } catch (err) {
+        message(form, err.message, false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+  bindSave($('#audioForm'), 'audio_ads');
+  bindSave($('#admobForm'), 'admob_units');
+
+  // 응답 확인 버튼(채널별 칸은 나중에 그려지므로 위임으로 받는다)
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-test]');
+    if (!btn) return;
+    {
+      const id = btn.dataset.test;
+      const value = $('#' + CSS.escape(id)).value.trim() || $('#prerollId').value.trim();
+      const out = $(`[data-result="${CSS.escape(id)}"]`);
+      out.textContent = '확인 중…';
+      try {
+        const r = await api('/audio-ad-test?mediaScriptNo=' + encodeURIComponent(value));
+        out.textContent = r.ok ? `✓ ${r.title ?? '(제목 없음)'} · 길이 ${r.duration ?? '?'} · ${r.mediaUrl}` : `✕ ${r.message}`;
+      } catch (err) {
+        out.textContent = '✕ ' + err.message;
+      }
+    }
+  });
+
+  $('#applyAll').addEventListener('click', () => {
+    const v = $('#prerollId').value.trim();
+    if (!v || !confirm('모든 채널의 지면 ID를 ' + v + ' 로 바꿀까요? (저장을 눌러야 반영돼요)')) return;
+    document.querySelectorAll('#prerollChannels input').forEach((el) => (el.value = v));
+  });
+
+  $('#loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#loginMsg').textContent = '';
+    try {
+      await api('/login', { method: 'POST', body: { password: $('#password').value } });
+      $('#password').value = '';
+      await load();
+    } catch (err) {
+      $('#loginMsg').textContent = err.message; $('#loginMsg').className = 'msg err';
+    }
+  });
+
+  $('#logout').addEventListener('click', async () => {
+    await api('/logout', { method: 'POST', body: {} }).catch(() => {});
+    show('login');
+  });
+
+  load().catch(() => show('login'));
+</script>
+</body>
+</html>

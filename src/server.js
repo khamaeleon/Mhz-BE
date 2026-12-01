@@ -9,9 +9,11 @@
 // GET /search?q=                    채널 + 프로그램 검색
 // GET /config                       최소 앱 버전, 긴급 공지
 // GET /notices, GET /faqs           공지사항, FAQ
+// /admin                            어드민 웹페이지·API (src/admin/routes.js, ADMIN_PASSWORD 가 있을 때만)
 
 import Fastify from 'fastify';
 
+import adminRoutes from './admin/routes.js';
 import { pool, query, queryOne } from './db.js';
 
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' } });
@@ -184,6 +186,8 @@ app.get('/faqs', async (_req, reply) => {
   const rows = await query('select * from faqs order by sort_order');
   return cached(reply, 300, rows);
 });
+
+await app.register(adminRoutes);
 
 app.setErrorHandler((err, req, reply) => {
   req.log.error(err);

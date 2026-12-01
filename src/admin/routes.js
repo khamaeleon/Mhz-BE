@@ -1,0 +1,207 @@
+// 어드민 웹페이지와 API (/admin)
+//
+// GET  /admin                         어드민 페이지(HTML)
+// POST /admin/api/login {password}    로그인 → 서명된 세션 쿠키(12시간)
+// POST /admin/api/logout
+// GET  /admin/api/settings            고칠 수 있는 설정(audio_ads, admob_units) — 빠진 항목은 기본값 + 채널 목록
+// PUT  /admin/api/settings/:key       설정 저장 (검사 후 app_config 에 upsert)
+// GET  /admin/api/audio-ad-test?mediaScriptNo=   oaple 광고 응답 확인(노출 보고는 하지 않음)
+// GET  /admin/api/channels            채널 목록(활성 여부 포함)
+// PUT  /admin/api/channels/:id {is_active}   채널 켜기/끄기 — 끄면 GET /channels·검색·수집에서 빠지고 앱 목록에서 숨는다
+//
+// 로그인: .env 의 ADMIN_PASSWORD 하나. 없으면 어드민 전체를 닫는다(404).
+// 세션 쿠키는 HttpOnly·SameSite=Strict·Path=/admin, https 로 들어오면 Secure. 비밀번호를 바꾸면 기존 세션은 모두 무효.
+// 로그인 실패는 IP 당 15분에 10번까지.
+
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+import { query } from '../db.js';
+import { DEFAULTS, EDITABLE_KEYS, validate, withDefaults } from './settings.js';
+
+const PAGE = readFileSync(new URL('./page.html', import.meta.url), 'utf8');
+const COOKIE = 'mhz_admin';
+const SESSION_MS = 12 * 3600_000;
+const LOGIN_WINDOW_MS = 15 * 60_000;
+const LOGIN_MAX_FAILS = 10;
+
+const sha256 = (s) => createHash('sha256').update(s).digest();
+
+export default async function adminRoutes(app) {
+  const password = process.env.ADMIN_PASSWORD ?? '';
+  if (password.length < 8) {
+    app.log.warn('ADMIN_PASSWORD 가 없거나 8자보다 짧아서 /admin 을 열지 않아요');
+    return;
+  }
+  const secret = process.env.ADMIN_SESSION_SECRET || `mhz-admin:${sha256(password).toString('hex')}`;
+  const sign = (payload) => createHmac('sha256', secret).update(payload).digest('base64url');
+
+  /* ---------- 세션 ---------- */
+
+  const makeToken = () => {
+    const exp = String(Date.now() + SESSION_MS);
+    return `${exp}.${sign(exp)}`;
+  };
+
+  const readCookie = (req) => {
+    const raw = req.headers.cookie ?? '';
+    for (const part of raw.split(';')) {
+      const [k, ...v] = part.trim().split('=');
+      if (k === COOKIE) return v.join('=');
+    }
+    return null;
+  };
+
+  const validToken = (token) => {
+    if (!token) return false;
+    const [exp, sig] = token.split('.');
+    if (!exp || !sig || !/^\d+$/.test(exp) || Number(exp) < Date.now()) return false;
+    const want = Buffer.from(sign(exp));
+    const got = Buffer.from(sig);
+    return want.length === got.length && timingSafeEqual(want, got);
+  };
+
+  const isHttps = (req) => req.protocol === 'https' || req.headers['x-forwarded-proto'] === 'https';
+
+  const setCookie = (req, reply, value, maxAgeSec) => {
+    const attrs = [`${COOKIE}=${value}`, 'Path=/admin', 'HttpOnly', 'SameSite=Strict', `Max-Age=${maxAgeSec}`];
+    if (isHttps(req)) attrs.push('Secure');
+    reply.header('set-cookie', attrs.join('; '));
+  };
+
+  const clientIp = (req) => String(req.headers['x-forwarded-for'] ?? req.ip).split(',')[0].trim();
+
+  /* ---------- 공통 헤더 ---------- */
+
+  app.addHook('onSend', async (_req, reply) => {
+    reply.header('cache-control', 'no-store');
+    reply.header('x-frame-options', 'DENY');
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('referrer-policy', 'no-referrer');
+  });
+
+  // 로그인 외 API 는 세션 필요. 다른 사이트에서 보낸 쓰기 요청은 Origin 으로 한 번 더 막는다
+  app.addHook('onRequest', async (req, reply) => {
+    if (!req.url.startsWith('/admin/api/') || req.url.startsWith('/admin/api/login')) return;
+    if (req.method !== 'GET') {
+      const origin = req.headers.origin;
+      if (origin && new URL(origin).host !== req.headers.host) return reply.code(403).send({ error: '허용되지 않은 요청이에요' });
+    }
+    if (!validToken(readCookie(req))) return reply.code(401).send({ error: '로그인이 필요해요' });
+  });
+
+  /* ---------- 페이지 ---------- */
+
+  app.get('/admin', async (_req, reply) => {
+    reply.header(
+      'content-security-policy',
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    );
+    return reply.type('text/html; charset=utf-8').send(PAGE);
+  });
+  app.get('/admin/', async (_req, reply) => reply.redirect('/admin'));
+
+  /* ---------- 로그인 ---------- */
+
+  const fails = new Map(); // ip → { count, since }
+
+  app.post('/admin/api/login', async (req, reply) => {
+    const ip = clientIp(req);
+    const f = fails.get(ip);
+    if (f && Date.now() - f.since < LOGIN_WINDOW_MS && f.count >= LOGIN_MAX_FAILS) {
+      return reply.code(429).send({ error: '로그인 시도가 너무 많아요. 15분 뒤에 다시 시도해 주세요' });
+    }
+    const given = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (!timingSafeEqual(sha256(given), sha256(password))) {
+      const next = f && Date.now() - f.since < LOGIN_WINDOW_MS ? { ...f, count: f.count + 1 } : { count: 1, since: Date.now() };
+      fails.set(ip, next);
+      req.log.warn({ ip }, '어드민 로그인 실패');
+      return reply.code(401).send({ error: '비밀번호가 맞지 않아요' });
+    }
+    fails.delete(ip);
+    setCookie(req, reply, makeToken(), SESSION_MS / 1000);
+    req.log.info({ ip }, '어드민 로그인');
+    return { ok: true };
+  });
+
+  app.post('/admin/api/logout', async (req, reply) => {
+    setCookie(req, reply, '', 0);
+    return { ok: true };
+  });
+
+  app.get('/admin/api/session', async () => ({ ok: true }));
+
+  /* ---------- 설정 ---------- */
+
+  const listChannels = () =>
+    query('select id, name, broadcaster, is_active from channels order by sort_order, id');
+
+  app.get('/admin/api/settings', async () => {
+    const rows = await query('select key, value from app_config where key = any($1)', [EDITABLE_KEYS]);
+    const channels = await listChannels();
+    const stored = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    const out = {};
+    for (const key of EDITABLE_KEYS) out[key] = withDefaults(key, stored[key]);
+    return { settings: out, defaults: DEFAULTS, saved: Object.keys(stored), channels };
+  });
+
+  app.put('/admin/api/settings/:key', async (req, reply) => {
+    const { key } = req.params;
+    if (!EDITABLE_KEYS.includes(key)) return reply.code(404).send({ error: '없는 설정이에요' });
+    const channelIds = (await listChannels()).map((c) => c.id);
+    const { error, value } = validate(key, req.body, { channelIds });
+    if (error) return reply.code(400).send({ error });
+    await query(
+      `insert into app_config (key, value) values ($1, $2::jsonb)
+       on conflict (key) do update set value = excluded.value`,
+      [key, JSON.stringify(value)],
+    );
+    req.log.info({ ip: clientIp(req), key, value }, '어드민 설정 저장');
+    return { ok: true, value };
+  });
+
+  /* ---------- 채널 활성화 ---------- */
+
+  app.get('/admin/api/channels', async () => ({
+    channels: await query(
+      'select id, name, broadcaster, frequency, frequency_band, is_active, sort_order from channels order by sort_order, id',
+    ),
+  }));
+
+  app.put('/admin/api/channels/:id', async (req, reply) => {
+    const { id } = req.params;
+    const isActive = req.body?.is_active;
+    if (typeof isActive !== 'boolean') return reply.code(400).send({ error: '활성 여부(is_active)가 올바르지 않아요' });
+    const rows = await query(
+      'update channels set is_active = $2, updated_at = now() where id = $1 returning id, name, is_active',
+      [id, isActive],
+    );
+    if (!rows[0]) return reply.code(404).send({ error: '없는 채널이에요' });
+    req.log.info({ ip: clientIp(req), id, isActive }, '어드민 채널 활성 변경');
+    return { ok: true, channel: rows[0] };
+  });
+
+  /* ---------- oaple 광고 응답 확인 ---------- */
+
+  app.get('/admin/api/audio-ad-test', async (req, reply) => {
+    const id = String(req.query.mediaScriptNo ?? '').trim();
+    if (!/^[A-Za-z0-9-]{1,64}$/.test(id)) return reply.code(400).send({ error: '지면 ID 형식이 아니에요' });
+    const url = `https://dsp.oaple.co.kr/audio/ad?mediaScriptNo=${encodeURIComponent(id)}&output=xml`;
+    let xml;
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+      if (!res.ok) return { ok: false, message: `광고 서버 응답 오류 (HTTP ${res.status})` };
+      xml = await res.text();
+    } catch {
+      return { ok: false, message: '광고 서버에 연결하지 못했어요' };
+    }
+    // 노출(Impression) URL 은 부르지 않는다. 확인용으로 제목·길이·파일 주소만 꺼낸다
+    const text = (tag) => {
+      const m = xml.match(new RegExp(`<${tag}\\b[^>]*>\\s*(?:<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>|([^<]*))\\s*</${tag}>`));
+      return (m?.[1] ?? m?.[2] ?? '').trim() || null;
+    };
+    const mediaUrl = text('MediaFile');
+    if (!mediaUrl) return { ok: false, message: '지금 내려줄 광고가 없어요(빈 응답)' };
+    return { ok: true, title: text('AdTitle'), duration: text('Duration'), mediaUrl };
+  });
+}

@@ -33,4 +33,13 @@
   - 프로그램 이미지는 iOS ATS 때문에 https 로 바꿔 저장한다. songs.program_id 는 아직 채우지 않는다.
   - 고릴라디오M·그 외 방송사는 수집 원본이 없어 빈 결과.
 - `003_initial_faqs_notice.sql`(2026-12-01): 앱 마이 탭 FAQ 8개 + 첫 공지 1개. faqs·notices 는 중복 방지 키가 없어 seed 가 아니라 마이그레이션으로 넣었다. 서버에 `docker compose run --rm api node scripts/migrate.js` 로 적용해야 앱에 보인다. PGlite 로 검증.
+- `004_audio_ads_config.sql`(2026-12-01): app_config 에 `audio_ads` 키(앱 오디오 광고 설정: launch/preroll 의 enabled·media_script_no, preroll.min_interval_sec=10). 앱이 GET /config 로 읽는다. 어드민 페이지가 이 값을 고친다. 이미 있으면 덮어쓰지 않음(on conflict do nothing). PGlite 로 검증. 서버 적용은 `docker compose run --rm api node scripts/migrate.js`.
+- `005_admob_units_config.sql`(2026-12-01): app_config 에 `admob_units` 키(LIVE 네이티브·편성 배너 광고 단위 ID, ios/android 별). 앱이 GET /config 로 읽는다.
+- `006_preroll_per_channel.sql`(2026-12-01): 프리롤 광고를 채널별 지면으로. `audio_ads.preroll.channels` = {채널 id: mediaScriptNo}, 처음엔 30채널 모두 `93c12425-79c6-4a31-9ac6-cd23c63839a0`(새 DB 는 seed 가 마이그레이션 뒤라 seed 채널 id 목록도 함께 넣음). 맵에 없는 채널은 `preroll.media_script_no`(기본 지면). 이미 channels 맵이 있으면 건드리지 않음. 어드민 '채널별 지면 ID' 목록에서 고치고, 빈 칸은 저장하지 않아 기본 지면을 쓴다. 없는 채널 id 는 400.
+- 어드민 페이지(2026-12-01): `https://mhz.api.adpilot.co.kr/admin`. `src/admin/routes.js`(Fastify 플러그인, 훅은 /admin 라우트에만 적용) + `src/admin/page.html`(의존성 없는 단일 HTML) + `src/admin/settings.js`(기본값·검사 — 앱 `src/ads/adSettings.ts` 기본값과 같게 유지).
+  - 탭 2개: '광고 설정'(오디오 광고·AdMob) / '채널'(채널 활성화 스위치, 바꾸면 바로 저장 — `PUT /admin/api/channels/:id {is_active}`). 끈 채널은 GET /channels·검색·수집기에서 빠지고(기존 `is_active` 조건), 앱은 GET /channels 에 없는 채널을 목록에서 숨긴다. seed 는 is_active 를 덮어쓰지 않는다.
+  - 고칠 수 있는 것: 오디오 광고(시작·채널 재생 전 광고의 사용 여부·지면 ID, 프리롤 채널별 지면 ID·'모든 채널에 적용', 프리롤 횟수 제한 초), AdMob 광고 단위(LIVE 네이티브·편성 배너, iOS/Android). 지면 ID 옆 '응답 확인'은 서버가 oaple 광고를 받아 제목·길이만 보여 준다(노출 보고 안 함). AdMob 앱 ID 는 앱 빌드(app.json)라 못 바꾼다.
+  - 로그인: `.env` 의 `ADMIN_PASSWORD`(8자 이상, 없으면 /admin 404). 서명 쿠키 세션 12시간(HttpOnly·SameSite=Strict·Path=/admin, https 면 Secure), 비밀번호를 바꾸면 세션 전부 무효. 로그인 실패 IP당 15분 10회 제한, 쓰기 요청은 Origin 검사. 새 의존성 없음.
+  - 저장은 app_config upsert. 앱은 실행 시 /config 를 1회 읽고, /config 응답 캐시가 5분이라 최대 5분 + 앱 재실행 뒤 반영.
+  - 로컬 검증(PGlite 소켓 서버 + 실제 server.js): 로그인 실패/성공, 미로그인 401, 잘못된 값 400, 저장 → /config 반영, 다른 Origin 403, 광고 응답 확인, 공개 API 헤더 영향 없음.
 - 다음: 앱 실기기 확인, 3사 외 방송사 편성·선곡 원본 조사
