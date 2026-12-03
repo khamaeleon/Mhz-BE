@@ -111,6 +111,7 @@
       <section>
         <h2>채널별 미디어 · 편성표 · 선곡표 URL</h2>
         <p class="desc">방송사 원본 URL 샘플이에요(날짜·프로그램 코드는 예시). 미디어가 API 인 채널은 응답에 들어 있는 스트림 주소로 재생하고, 그 주소는 곧 만료돼서 매번 새로 받아요. 내용은 서버의 docs/channels-sample.md 예요.</p>
+        <div class="actions"><button type="button" id="urlDownload" disabled>문서 다운로드 (.md)</button></div>
         <div class="urldoc" id="urlDoc"></div>
       </section>
     </div>
@@ -293,6 +294,15 @@
 
   /* ---------- 채널 URL 문서 ---------- */
   // docs/channels-sample.md 의 '## 채널' 제목과 '- 라벨: URL (설명)' 줄만 그린다
+  let channelUrlsDoc = '';
+  $('#urlDownload').addEventListener('click', () => {
+    if (!channelUrlsDoc) return;
+    const url = URL.createObjectURL(new Blob([channelUrlsDoc], { type: 'text/markdown;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = 'mhz-channel-urls.md';
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
   async function loadChannelUrls() {
     const box = $('#urlDoc');
     if (box.dataset.loaded) return;
@@ -304,6 +314,8 @@
       box.textContent = '✕ ' + err.message;
       return;
     }
+    channelUrlsDoc = markdown;
+    $('#urlDownload').disabled = false;
     box.replaceChildren();
     for (const line of markdown.split('\n')) {
       if (line.startsWith('## ')) {
