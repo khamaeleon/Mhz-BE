@@ -56,6 +56,12 @@
   .tabs button[aria-selected=true] { color: var(--text); border-bottom-color: var(--primary); }
   .chlist .item { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-top: 1px solid var(--border); }
   .chlist .item:first-child { border-top: 0; }
+  .urldoc h3 { font-size: 15px; margin: 22px 0 8px; }
+  .urldoc h3:first-child { margin-top: 0; }
+  .urldoc .u { display: flex; gap: 10px; padding: 4px 0; font-size: 13px; line-height: 1.5; }
+  .urldoc .u b { flex: 0 0 52px; color: var(--sub); font-weight: 600; }
+  .urldoc .u a { word-break: break-all; color: var(--text); }
+  .urldoc .u small { display: block; color: var(--sub); }
   .chlist .item .name { flex: 1; font-size: 14px; }
   .chlist .item .name small { display: block; color: var(--sub); font-size: 12px; }
   .chlist .item.off .name { color: var(--sub); }
@@ -98,7 +104,16 @@
       <button type="button" role="tab" data-tab="ads" aria-selected="true">광고 설정</button>
       <button type="button" role="tab" data-tab="channels" aria-selected="false">채널</button>
       <button type="button" role="tab" data-tab="apk" aria-selected="false">APK 배포</button>
+      <button type="button" role="tab" data-tab="urls" aria-selected="false">채널 URL</button>
     </nav>
+
+    <div data-panel="urls" class="hidden">
+      <section>
+        <h2>채널별 미디어 · 편성표 · 선곡표 URL</h2>
+        <p class="desc">방송사 원본 URL 샘플이에요(날짜·프로그램 코드는 예시). 미디어가 API 인 채널은 응답에 들어 있는 스트림 주소로 재생하고, 그 주소는 곧 만료돼서 매번 새로 받아요. 내용은 서버의 docs/channels-sample.md 예요.</p>
+        <div class="urldoc" id="urlDoc"></div>
+      </section>
+    </div>
 
     <div data-panel="apk" class="hidden">
       <section>
@@ -273,6 +288,53 @@
     try { localStorage.setItem('mhz-admin-tab', name); } catch {}
     if (name === 'channels') loadChannels();
     if (name === 'apk') loadApk();
+    if (name === 'urls') loadChannelUrls();
+  }
+
+  /* ---------- 채널 URL 문서 ---------- */
+  // docs/channels-sample.md 의 '## 채널' 제목과 '- 라벨: URL (설명)' 줄만 그린다
+  async function loadChannelUrls() {
+    const box = $('#urlDoc');
+    if (box.dataset.loaded) return;
+    box.textContent = '불러오는 중…';
+    let markdown;
+    try {
+      ({ markdown } = await api('/channel-urls'));
+    } catch (err) {
+      box.textContent = '✕ ' + err.message;
+      return;
+    }
+    box.replaceChildren();
+    for (const line of markdown.split('\n')) {
+      if (line.startsWith('## ')) {
+        const h = document.createElement('h3');
+        h.textContent = line.slice(3).trim();
+        box.append(h);
+        continue;
+      }
+      const m = line.match(/^- ([^:]+):\s*(\S+)\s*(.*)$/);
+      if (!m) continue;
+      const row = document.createElement('div');
+      row.className = 'u';
+      const label = document.createElement('b');
+      label.textContent = m[1];
+      const body = document.createElement('div');
+      if (/^https?:\/\//.test(m[2])) {
+        const a = document.createElement('a');
+        a.href = m[2]; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = m[2];
+        body.append(a);
+      } else {
+        body.append(m[2]);
+      }
+      if (m[3]) {
+        const note = document.createElement('small');
+        note.textContent = m[3].replace(/^\(|\)$/g, '').replace(/`/g, '');
+        body.append(note);
+      }
+      row.append(label, body);
+      box.append(row);
+    }
+    box.dataset.loaded = '1';
   }
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => selectTab(b.dataset.tab)));
 
@@ -416,7 +478,7 @@
     show('app');
     let tab = 'ads';
     try { tab = localStorage.getItem('mhz-admin-tab') || 'ads'; } catch {}
-    selectTab(['channels', 'apk'].includes(tab) ? tab : 'ads');
+    selectTab(['channels', 'apk', 'urls'].includes(tab) ? tab : 'ads');
   }
 
   function bindSave(form, key) {

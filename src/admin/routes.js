@@ -20,12 +20,15 @@
 
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 
 import { query } from '../db.js';
 import { appendChunk, CHUNK_MAX, currentApk, finishUpload, startUpload } from '../download/store.js';
 import { DEFAULTS, EDITABLE_KEYS, validate, withDefaults } from './settings.js';
 
 const PAGE = readFileSync(new URL('./page.html', import.meta.url), 'utf8');
+/** '채널 URL' 탭 문서(채널별 미디어·편성표·선곡표 원본 URL 샘플). Dockerfile 이 docs 폴더를 같이 넣는다 */
+const CHANNEL_URLS_DOC = new URL('../../docs/channels-sample.md', import.meta.url);
 const COOKIE = 'mhz_admin';
 const SESSION_MS = 12 * 3600_000;
 const LOGIN_WINDOW_MS = 15 * 60_000;
@@ -219,6 +222,16 @@ export default async function adminRoutes(app) {
   );
 
   app.get('/admin/api/apk', async () => ({ apk: await currentApk() }));
+
+  /* ---------- 채널 URL 문서 ---------- */
+
+  app.get('/admin/api/channel-urls', async (_req, reply) => {
+    try {
+      return { markdown: await readFile(CHANNEL_URLS_DOC, 'utf8') };
+    } catch {
+      return reply.code(404).send({ error: '문서(docs/channels-sample.md)가 없어요' });
+    }
+  });
 
   app.post('/admin/api/apk/start', async (req, reply) => {
     const r = await startUpload({ size: req.body?.size, version: req.body?.version });
