@@ -40,6 +40,7 @@ deploy/nginx-mhz.conf        # nginx 프록시 예시
 | `GET /search?q=` | 채널 + 프로그램 검색 | 없음 |
 | `GET /config` | 앱 설정 | 5분 |
 | `GET /notices`, `GET /faqs` | 공지사항, FAQ | 5분 |
+| `GET /artwork?src=` | 잠금화면·알림 플레이어용 정사각형 아트워크(프로그램 이미지만) | 1일 |
 | `GET /download` | 테스트용 Android APK 다운로드 페이지(QR 포함). 파일은 어드민 'APK 배포' 탭에서 올림 | 없음 |
 
 ## 설치

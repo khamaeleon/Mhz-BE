@@ -11,10 +11,12 @@
 // GET /notices, GET /faqs           공지사항, FAQ
 // /admin                            어드민 웹페이지·API (src/admin/routes.js, ADMIN_PASSWORD 가 있을 때만)
 // /download                         테스트용 Android APK 다운로드 페이지 (src/download/routes.js)
+// GET /artwork?src=                 잠금화면·알림 플레이어용 정사각형 아트워크 (src/artwork.js)
 
 import Fastify from 'fastify';
 
 import adminRoutes from './admin/routes.js';
+import artworkRoutes from './artwork.js';
 import downloadRoutes from './download/routes.js';
 import { pool, query, queryOne } from './db.js';
 
@@ -191,6 +193,7 @@ app.get('/faqs', async (_req, reply) => {
 
 await app.register(adminRoutes);
 await app.register(downloadRoutes);
+await app.register(artworkRoutes);
 
 app.setErrorHandler((err, req, reply) => {
   req.log.error(err);
