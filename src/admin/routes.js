@@ -31,6 +31,9 @@ import musicAdminRoutes from './music.js';
 import youtubeAdminRoutes from './youtube.js';
 
 const PAGE = readFileSync(new URL('./page.html', import.meta.url), 'utf8');
+// 앱과 같은 로고(MHz-FE assets/logo.png, icon.png 를 64px 로 줄인 favicon) — 로고를 바꾸면 여기도 같이
+const LOGO = readFileSync(new URL('./logo.png', import.meta.url));
+const FAVICON = readFileSync(new URL('./favicon.png', import.meta.url));
 /** '채널 URL' 탭 문서(채널별 미디어·편성표·선곡표 원본 URL 샘플). Dockerfile 이 docs 폴더를 같이 넣는다 */
 const CHANNEL_URLS_DOC = new URL('../../docs/channels-sample.md', import.meta.url);
 const COOKIE = 'mhz_admin';
@@ -113,6 +116,8 @@ export default async function adminRoutes(app, { getLiveRooms = async () => [] }
     return reply.type('text/html; charset=utf-8').send(PAGE);
   });
   app.get('/admin/', async (_req, reply) => reply.redirect('/admin'));
+  app.get('/admin/logo.png', async (_req, reply) => reply.type('image/png').send(LOGO));
+  app.get('/admin/favicon.png', async (_req, reply) => reply.type('image/png').send(FAVICON));
 
   /* ---------- 로그인 ---------- */
 
