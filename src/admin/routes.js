@@ -14,6 +14,7 @@
 // GET  /admin/api/channels            채널 목록(활성 여부 포함)
 // PUT  /admin/api/channels/:id {is_active}   채널 켜기/끄기 — 끄면 GET /channels·검색·수집에서 빠지고 앱 목록에서 숨는다
 // /admin/api/youtube...               유튜브 검색·등록·노출 관리 (src/admin/youtube.js)
+// /admin/api/music-channels...        인스테이션·인라이브 라이브 켜기/끄기 (src/admin/music.js)
 //
 // 로그인: .env 의 ADMIN_PASSWORD 하나. 없으면 어드민 전체를 닫는다(404).
 // 세션 쿠키는 HttpOnly·SameSite=Strict·Path=/admin, https 로 들어오면 Secure. 비밀번호를 바꾸면 기존 세션은 모두 무효.
@@ -26,6 +27,7 @@ import { readFile } from 'node:fs/promises';
 import { query } from '../db.js';
 import { appendChunk, CHUNK_MAX, currentApk, finishUpload, startUpload } from '../download/store.js';
 import { DEFAULTS, EDITABLE_KEYS, validate, withDefaults } from './settings.js';
+import musicAdminRoutes from './music.js';
 import youtubeAdminRoutes from './youtube.js';
 
 const PAGE = readFileSync(new URL('./page.html', import.meta.url), 'utf8');
@@ -38,7 +40,7 @@ const LOGIN_MAX_FAILS = 10;
 
 const sha256 = (s) => createHash('sha256').update(s).digest();
 
-export default async function adminRoutes(app) {
+export default async function adminRoutes(app, { getLiveRooms = async () => [] } = {}) {
   const password = process.env.ADMIN_PASSWORD ?? '';
   if (password.length < 8) {
     app.log.warn('ADMIN_PASSWORD 가 없거나 8자보다 짧아서 /admin 을 열지 않아요');
@@ -106,7 +108,7 @@ export default async function adminRoutes(app) {
   app.get('/admin', async (_req, reply) => {
     reply.header(
       'content-security-policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     );
     return reply.type('text/html; charset=utf-8').send(PAGE);
   });
@@ -173,9 +175,17 @@ export default async function adminRoutes(app) {
 
   /* ---------- 채널 활성화 ---------- */
 
+  // 카드에 쓰는 지금 방송(프로그램 제목·이미지)과 채널 아트(짧은 이름·색)도 같이 준다
   app.get('/admin/api/channels', async () => ({
     channels: await query(
-      'select id, name, broadcaster, frequency, frequency_band, is_active, sort_order from channels order by sort_order, id',
+      `select c.id, c.name, c.short_name, c.colors, c.broadcaster, c.frequency, c.frequency_band, c.is_active, c.sort_order,
+              (select row_to_json(x) from (
+                 select coalesce(p.title, s.title) as title, p.thumbnail_url
+                   from schedule_slots s left join programs p on p.id = s.program_id
+                  where s.channel_id = c.id and s.starts_at <= now() and s.ends_at > now()
+                  order by s.starts_at desc limit 1) x) as now
+         from channels c
+        order by c.sort_order, c.id`,
     ),
   }));
 
@@ -195,6 +205,10 @@ export default async function adminRoutes(app) {
   /* ---------- 유튜브 (검색·등록) ---------- */
 
   await app.register(youtubeAdminRoutes, { query });
+
+  /* ---------- 뮤직 채널 (인스테이션·인라이브 라이브 켜기/끄기) ---------- */
+
+  await app.register(musicAdminRoutes, { query, getLiveRooms });
 
   /* ---------- oaple 광고 응답 확인 ---------- */
 

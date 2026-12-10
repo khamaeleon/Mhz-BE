@@ -95,6 +95,22 @@
   .ytthumb { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #000; flex: none; }
   .chlist .item .ord { display: flex; gap: 4px; }
   .chlist .item .ord button, .chlist .item .del { padding: 6px 10px; font-size: 13px; }
+  .chbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+  .chbar #chSummary { color: var(--sub); font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { padding: 6px 12px; border-radius: 999px; font-size: 13px; background: var(--surface2); color: var(--sub); }
+  .chips button[aria-pressed=true] { background: var(--primary); color: #fff; }
+  .chart { position: relative; width: 100%; aspect-ratio: 16 / 9; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; overflow: hidden; }
+  .chart img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .chart .bc { font-size: 11px; font-weight: 700; letter-spacing: 1px; opacity: .7; }
+  .chart .sn { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+  .chart .fq { font-size: 12px; opacity: .6; }
+  .chart .live { position: absolute; left: 8px; top: 8px; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(0,0,0,.6); }
+  .ytcard.off .chart, .ytcard.off .t { opacity: .4; }
+  .ytcard .row .msg { font-size: 12px; }
+  .subtabs { display: flex; gap: 6px; margin: -6px 0 16px; }
+  .subtabs button { padding: 7px 14px; border-radius: 999px; font-size: 13px; background: var(--surface2); color: var(--sub); }
+  .subtabs button[aria-selected=true] { background: var(--text); color: var(--bg); }
 </style>
 </head>
 <body>
@@ -116,10 +132,9 @@
   <div id="app" class="hidden">
     <nav class="tabs" role="tablist">
       <button type="button" role="tab" data-tab="ads" aria-selected="true">광고 설정</button>
-      <button type="button" role="tab" data-tab="channels" aria-selected="false">채널</button>
-      <button type="button" role="tab" data-tab="youtube" aria-selected="false">유튜브</button>
+      <button type="button" role="tab" data-tab="manage" aria-selected="false">채널 관리</button>
       <button type="button" role="tab" data-tab="apk" aria-selected="false">APK 배포</button>
-      <button type="button" role="tab" data-tab="urls" aria-selected="false">채널 URL</button>
+      <button type="button" role="tab" data-tab="urls" aria-selected="false">라디오 채널 URL 가이드</button>
     </nav>
 
     <div data-panel="urls" class="hidden">
@@ -154,10 +169,16 @@
       </section>
     </div>
 
+    <nav class="subtabs hidden" id="manageNav" role="tablist" aria-label="채널 관리">
+      <button type="button" role="tab" data-sub="channels" aria-selected="true">라디오 채널</button>
+      <button type="button" role="tab" data-sub="music" aria-selected="false">뮤직 채널</button>
+      <button type="button" role="tab" data-sub="youtube" aria-selected="false">유튜브 채널</button>
+    </nav>
+
     <div data-panel="youtube" class="hidden">
       <section>
         <h2>유튜브 검색</h2>
-        <p class="desc">검색해서 <b>추가</b>를 누르면 앱 뮤직 &gt; 유튜브에 나와요(1분 안에 반영). 다른 앱에서 재생(퍼가기)이 막힌 항목은 추가되지 않아요. 앱은 유튜브 공식 플레이어로 화면이 켜져 있을 때만 재생해요. 검색은 하루 약 100번까지(YouTube API 무료 할당량).</p>
+        <p class="desc">검색해서 <b>추가</b>를 누르면 앱 LIVE 탭의 <b>AI음원모음</b>에 나와요(1분 안에 반영). 다른 앱에서 재생(퍼가기)이 막힌 항목은 추가되지 않아요. 앱은 유튜브 공식 플레이어로 화면이 켜져 있을 때만 재생해요. 검색은 하루 약 100번까지(YouTube API 무료 할당량).</p>
         <form id="ytSearch" class="ytsearch">
           <select name="type" aria-label="검색 종류">
             <option value="playlist">재생목록</option>
@@ -177,12 +198,28 @@
       </section>
     </div>
 
+    <div data-panel="music" class="hidden">
+      <section>
+        <h2>뮤직 채널 (인라이브)</h2>
+        <p class="desc">앱 뮤직에 나오는 인라이브 인스테이션(24시간 채널)과 회원 라이브 방송이에요. 스위치를 끄면 앱에서 숨고 1~2분 안에 반영돼요. 라이브 방송은 <b>방송국 단위</b>로 숨겨서, 방송이 끝났다가 다시 시작해도 계속 숨겨져요. 라이브 목록은 지금 방송 중인 곳만 보여요(1분마다 갱신).</p>
+        <div class="chbar">
+          <span id="muSummary"></span>
+          <div class="chips" id="muFilter"></div>
+        </div>
+        <p class="msg err" id="muError"></p>
+        <div class="ytgrid" id="muList"></div>
+      </section>
+    </div>
+
     <div data-panel="channels" class="hidden">
       <section>
-        <h2>채널 활성화</h2>
-        <p class="desc">끄면 앱의 채널 목록·검색·편성 탭에서 숨고, 서버의 편성·선곡 수집도 멈춰요. 바꾸면 바로 저장되고 앱에는 1~2분 안에 반영돼요(이미 듣고 있던 사람은 계속 들어요).</p>
-        <p class="desc" id="chSummary"></p>
-        <div class="chlist" id="chList"></div>
+        <h2>라디오 채널</h2>
+        <p class="desc">스위치를 끄면 앱의 채널 목록·검색·편성 탭에서 숨고, 서버의 편성·선곡 수집도 멈춰요. 바꾸면 바로 저장되고 앱에는 1~2분 안에 반영돼요(이미 듣고 있던 사람은 계속 들어요). 카드 이미지는 지금 방송 중인 프로그램이에요.</p>
+        <div class="chbar">
+          <span id="chSummary"></span>
+          <div class="chips" id="chFilter"></div>
+        </div>
+        <div class="ytgrid" id="chList"></div>
       </section>
     </div>
 
@@ -321,12 +358,23 @@
   }
 
   /* ---------- 탭 ---------- */
+  // '채널 관리' 탭 안의 하위 화면 (라디오 채널 · 뮤직 채널 · 유튜브 채널)
+  const MANAGE_SUBS = ['channels', 'music', 'youtube'];
+  let manageSub = 'channels';
+
+  /** name: 위 탭 이름(ads·manage·apk·urls) 또는 채널 관리 하위 화면 이름(channels·music·youtube) */
   function selectTab(name) {
+    if (MANAGE_SUBS.includes(name)) { manageSub = name; name = 'manage'; }
+    const panel = name === 'manage' ? manageSub : name;
     document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
-    document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== name));
-    try { localStorage.setItem('mhz-admin-tab', name); } catch {}
+    document.querySelectorAll('[data-sub]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sub === manageSub)));
+    $('#manageNav').classList.toggle('hidden', name !== 'manage');
+    document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== panel));
+    try { localStorage.setItem('mhz-admin-tab', panel); } catch {}
+    name = panel;
     if (name === 'channels') loadChannels();
     if (name === 'youtube') loadYoutube();
+    if (name === 'music') loadMusic();
     if (name === 'apk') loadApk();
     if (name === 'urls') loadChannelUrls();
   }
@@ -441,6 +489,125 @@
   }
   function loadYoutube() { loadYoutubeList(); }
 
+
+  /* ---------- 뮤직 채널 (인스테이션·인라이브 라이브 켜기/끄기) ---------- */
+  const MU_CATEGORY = { pop: '팝·가요', instrumental: '연주·집중', asmr: 'ASMR' };
+  const MU_GROUPS = [['all', '전체'], ['instation', '인스테이션'], ['live', '라이브'], ['off', '꺼진 채널']];
+  let muFilter = 'all';
+  let muData = { instation: [], live: [], hiddenOffline: [] };
+
+  /** 카드에 쓸 항목: { kind, id, name, sub, image, badge, is_active } */
+  function muItems() {
+    const inst = muData.instation.map((c) => ({
+      kind: 'instation', id: c.id, name: c.name, sub: `인스테이션 · ${MU_CATEGORY[c.category] ?? c.category}`,
+      image: c.cover, badge: '24시간', is_active: c.is_active, art: c.shortName, src: c,
+    }));
+    const live = muData.live.map((r) => ({
+      kind: 'live', id: r.id, name: r.station, sub: r.title || r.dj || r.id,
+      image: r.image, badge: `👤 ${Number(r.listeners).toLocaleString()}`, is_active: r.is_active, art: r.station, src: r,
+    }));
+    const offline = muData.hiddenOffline.map((r) => ({
+      kind: 'live', id: r.id, name: r.station, sub: '지금 방송 안 함 · 숨김 유지 중',
+      image: r.image, badge: '방송 안 함', is_active: false, art: r.station, src: r,
+    }));
+    return [...inst, ...live, ...offline];
+  }
+
+  function muSummarize() {
+    const items = muItems();
+    const on = (k) => items.filter((i) => i.kind === k && i.is_active).length;
+    const all = (k) => items.filter((i) => i.kind === k).length;
+    $('#muSummary').textContent = `인스테이션 ${on('instation')} / ${all('instation')} · 라이브 방송 중 ${muData.live.filter((r) => r.is_active).length} / ${muData.live.length}`;
+  }
+
+  function renderMuFilter() {
+    const box = $('#muFilter');
+    box.replaceChildren();
+    for (const [id, label] of MU_GROUPS) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', String(id === muFilter));
+      b.addEventListener('click', () => { muFilter = id; renderMuFilter(); renderMusic(); });
+      box.append(b);
+    }
+  }
+
+  function muArt(item) {
+    const art = document.createElement('div');
+    art.className = 'chart';
+    art.style.background = 'linear-gradient(135deg, #3a2a5c, #141020)';
+    const sn = document.createElement('div'); sn.className = 'sn'; sn.textContent = item.art;
+    art.append(sn);
+    if (item.image) {
+      const img = document.createElement('img');
+      img.loading = 'lazy'; img.alt = ''; img.src = item.image;
+      img.addEventListener('error', () => img.remove());
+      art.append(img);
+    }
+    const badge = document.createElement('span'); badge.className = 'live'; badge.textContent = item.badge;
+    art.append(badge);
+    return art;
+  }
+
+  function renderMusic() {
+    const box = $('#muList');
+    box.replaceChildren();
+    const list = muItems().filter((i) =>
+      muFilter === 'off' ? !i.is_active : muFilter === 'all' ? true : i.kind === muFilter,
+    );
+    if (!list.length) { box.textContent = muFilter === 'off' ? '꺼진 채널이 없어요' : '채널이 없어요'; return; }
+    for (const item of list) {
+      const card = document.createElement('div');
+      card.className = 'ytcard' + (item.is_active ? '' : ' off');
+      const body = document.createElement('div'); body.className = 'body';
+      const t = document.createElement('div'); t.className = 't'; t.textContent = item.name;
+      const sub = document.createElement('div'); sub.className = 'c'; sub.textContent = item.sub; sub.title = item.id;
+      const row = document.createElement('div'); row.className = 'row';
+      const msg = document.createElement('span'); msg.className = 'msg'; msg.textContent = item.is_active ? '앱에 표시' : '숨김';
+      const sw = document.createElement('label'); sw.className = 'switch';
+      const input = document.createElement('input');
+      input.type = 'checkbox'; input.checked = item.is_active; input.setAttribute('aria-label', `${item.name} 앱에 표시`);
+      sw.append(input, document.createElement('span'));
+      input.addEventListener('change', async () => {
+        const want = input.checked;
+        input.disabled = true;
+        try {
+          await api(`/music-channels/${item.kind}/${encodeURIComponent(item.id)}`, { method: 'PUT', body: { is_active: want } });
+          item.src.is_active = want; // 원본에도 반영(요약·'꺼진 채널' 칩이 맞게)
+          item.is_active = want;
+          card.classList.toggle('off', !want);
+          msg.textContent = want ? '켰어요' : '껐어요'; msg.className = 'msg ok';
+        } catch (err) {
+          input.checked = !want;
+          msg.textContent = err.message; msg.className = 'msg err';
+        } finally {
+          input.disabled = false;
+          muSummarize();
+        }
+      });
+      row.append(msg, sw);
+      body.append(t, sub, row);
+      card.append(muArt(item), body);
+      box.append(card);
+    }
+  }
+
+  async function loadMusic() {
+    const box = $('#muList');
+    box.textContent = '불러오는 중…';
+    $('#muError').textContent = '';
+    try {
+      const data = await api('/music-channels');
+      muData = data;
+      if (data.liveError) $('#muError').textContent = '✕ ' + data.liveError + ' (인스테이션은 바꿀 수 있어요)';
+    } catch (err) {
+      box.textContent = '✕ ' + err.message;
+      return;
+    }
+    renderMuFilter();
+    renderMusic();
+    muSummarize();
+  }
+
   /* ---------- 채널 URL 문서 ---------- */
   // docs/channels-sample.md 의 '## 채널' 제목과 '- 라벨: URL (설명)' 줄만 그린다
   let channelUrlsDoc = '';
@@ -498,65 +665,114 @@
     box.dataset.loaded = '1';
   }
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => selectTab(b.dataset.tab)));
+  document.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => selectTab(b.dataset.sub)));
 
   /* ---------- 채널 활성화 ---------- */
-  const BROADCASTER = { kbs: 'KBS', mbc: 'MBC', sbs: 'SBS', ebs: 'EBS' };
+  const BROADCASTER = {
+    kbs: 'KBS', mbc: 'MBC', sbs: 'SBS', ebs: 'EBS', cbs: 'CBS', tbs: 'TBS', tbn: 'TBN', febc: 'FEBC', bbs: 'BBS',
+    cpbc: 'CPBC', wbs: 'WBS', kugak: '국악방송', ytn: 'YTN', ifm: '경인방송', obs: 'OBS', kookbang: '국방', arirang: 'ARIRANG',
+  };
+  // 앱 LIVE 분류 칩과 같은 묶음 (MHz-FE src/data/channels.ts CATEGORIES)
+  const CH_GROUPS = [
+    ['all', '전체', null], ['kbs', 'KBS', ['kbs']], ['mbc', 'MBC', ['mbc']], ['sbs', 'SBS', ['sbs']],
+    ['public', '공영·교육', ['ebs', 'kugak', 'kookbang', 'arirang']], ['news', '뉴스·교통', ['ytn', 'tbs', 'tbn']],
+    ['religion', '종교', ['cbs', 'febc', 'bbs', 'cpbc', 'wbs']], ['etc', '기타', ['ifm', 'obs']], ['off', '꺼진 채널', 'off'],
+  ];
+  let chFilter = 'all';
+  let chData = [];
+
   function summarize() {
-    const all = document.querySelectorAll('#chList input');
-    const on = [...all].filter((el) => el.checked).length;
-    $('#chSummary').textContent = `켜진 채널 ${on} / 전체 ${all.length}`;
+    const on = chData.filter((c) => c.is_active).length;
+    $('#chSummary').textContent = `켜진 채널 ${on} / 전체 ${chData.length}`;
   }
-  async function loadChannels() {
-    const box = $('#chList');
-    box.textContent = '불러오는 중…';
-    let channels;
-    try {
-      ({ channels } = await api('/channels'));
-    } catch (err) {
-      box.textContent = '✕ ' + err.message;
-      return;
-    }
+
+  function renderChFilter() {
+    const box = $('#chFilter');
     box.replaceChildren();
-    for (const c of channels) {
-      const item = document.createElement('div');
-      item.className = 'item' + (c.is_active ? '' : ' off');
-      const name = document.createElement('div');
-      name.className = 'name';
-      name.textContent = c.name;
-      const sub = document.createElement('small');
-      const freq = c.frequency ? ` · ${c.frequency_band ?? ''} ${c.frequency}` : '';
-      sub.textContent = `${c.id} · ${BROADCASTER[c.broadcaster] ?? c.broadcaster.toUpperCase()}${freq}`;
-      name.append(sub);
-      const msg = document.createElement('span');
-      msg.className = 'msg';
-      const sw = document.createElement('label');
-      sw.className = 'switch';
+    for (const [id, label] of CH_GROUPS) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', String(id === chFilter));
+      b.addEventListener('click', () => { chFilter = id; renderChFilter(); renderChannels(); });
+      box.append(b);
+    }
+  }
+
+  function channelArt(c) {
+    const art = document.createElement('div');
+    art.className = 'chart';
+    const [from, to] = c.colors?.length >= 2 ? c.colors : ['#2B3A67', '#11162B'];
+    art.style.background = `linear-gradient(135deg, ${from}, ${to})`;
+    const bc = document.createElement('div'); bc.className = 'bc'; bc.textContent = BROADCASTER[c.broadcaster] ?? c.broadcaster.toUpperCase();
+    const sn = document.createElement('div'); sn.className = 'sn'; sn.textContent = c.short_name || c.name;
+    const fq = document.createElement('div'); fq.className = 'fq';
+    fq.textContent = c.frequency ? `${c.frequency_band === 'AM' ? 'AM ' : ''}${c.frequency}` : '인터넷';
+    art.append(bc, sn, fq);
+    // 지금 방송 중인 프로그램 이미지 (불러오지 못하면 위 채널 아트가 보인다)
+    if (c.now?.thumbnail_url) {
+      const img = document.createElement('img');
+      img.loading = 'lazy'; img.alt = ''; img.src = c.now.thumbnail_url;
+      img.addEventListener('error', () => img.remove());
+      art.append(img);
+    }
+    if (c.now) { const live = document.createElement('span'); live.className = 'live'; live.textContent = 'ON AIR'; art.append(live); }
+    return art;
+  }
+
+  function renderChannels() {
+    const box = $('#chList');
+    box.replaceChildren();
+    const group = CH_GROUPS.find(([id]) => id === chFilter)?.[2];
+    const list = chData.filter((c) => (group === 'off' ? !c.is_active : !group || group.includes(c.broadcaster)));
+    if (!list.length) { box.textContent = chFilter === 'off' ? '꺼진 채널이 없어요' : '채널이 없어요'; return; }
+    for (const c of list) {
+      const card = document.createElement('div');
+      card.className = 'ytcard' + (c.is_active ? '' : ' off');
+      const body = document.createElement('div'); body.className = 'body';
+      const t = document.createElement('div'); t.className = 't'; t.textContent = c.name;
+      const sub = document.createElement('div'); sub.className = 'c';
+      sub.textContent = c.now?.title ? `지금: ${c.now.title}` : c.id;
+      sub.title = c.id;
+      const row = document.createElement('div'); row.className = 'row';
+      const msg = document.createElement('span'); msg.className = 'msg';
+      msg.textContent = c.is_active ? '앱에 표시' : '숨김';
+      const sw = document.createElement('label'); sw.className = 'switch';
       const input = document.createElement('input');
-      input.type = 'checkbox';
-      input.checked = c.is_active;
-      input.setAttribute('aria-label', `${c.name} 사용`);
+      input.type = 'checkbox'; input.checked = c.is_active; input.setAttribute('aria-label', `${c.name} 사용`);
       sw.append(input, document.createElement('span'));
       input.addEventListener('change', async () => {
         const want = input.checked;
         input.disabled = true;
-        msg.textContent = '';
         try {
           await api('/channels/' + encodeURIComponent(c.id), { method: 'PUT', body: { is_active: want } });
-          item.classList.toggle('off', !want);
-          msg.textContent = want ? '켰어요' : '껐어요';
-          msg.className = 'msg ok';
+          c.is_active = want;
+          card.classList.toggle('off', !want);
+          msg.textContent = want ? '켰어요' : '껐어요'; msg.className = 'msg ok';
         } catch (err) {
           input.checked = !want;
-          msg.textContent = err.message;
-          msg.className = 'msg err';
+          msg.textContent = err.message; msg.className = 'msg err';
         } finally {
           input.disabled = false;
           summarize();
         }
       });
-      item.append(name, msg, sw);
-      box.append(item);
+      row.append(msg, sw);
+      body.append(t, sub, row);
+      card.append(channelArt(c), body);
+      box.append(card);
     }
+  }
+
+  async function loadChannels() {
+    const box = $('#chList');
+    box.textContent = '불러오는 중…';
+    try {
+      ({ channels: chData } = await api('/channels'));
+    } catch (err) {
+      box.textContent = '✕ ' + err.message;
+      return;
+    }
+    renderChFilter();
+    renderChannels();
     summarize();
   }
 
@@ -639,7 +855,7 @@
     show('app');
     let tab = 'ads';
     try { tab = localStorage.getItem('mhz-admin-tab') || 'ads'; } catch {}
-    selectTab(['channels', 'apk', 'urls'].includes(tab) ? tab : 'ads');
+    selectTab(['channels', 'music', 'youtube', 'apk', 'urls'].includes(tab) ? tab : 'ads');
   }
 
   function bindSave(form, key) {

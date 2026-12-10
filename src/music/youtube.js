@@ -58,10 +58,22 @@ export function mapSearchItems(json) {
   return out;
 }
 
+/** Google API 오류 이유 코드 (SERVICE_DISABLED, API_KEY_SERVICE_BLOCKED, API_KEY_IP_ADDRESS_BLOCKED, quotaExceeded …) */
+export function googleErrorReason(json) {
+  const err = json?.error ?? {};
+  const fromDetails = (err.details ?? []).map((d) => d?.reason).find(Boolean);
+  const fromErrors = (err.errors ?? []).map((e) => e?.reason).find(Boolean);
+  return fromDetails || fromErrors || err.status || null;
+}
+
 async function getJson(fetchFn, url) {
   const res = await fetchFn(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json?.error?.message || `YouTube HTTP ${res.status}`);
+  if (!res.ok) {
+    const reason = googleErrorReason(json);
+    const message = json?.error?.message || `YouTube HTTP ${res.status}`;
+    throw new Error(reason ? `${message} (${reason})` : message);
+  }
   return json;
 }
 

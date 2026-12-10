@@ -12,7 +12,8 @@
 // /admin                            어드민 웹페이지·API (src/admin/routes.js, ADMIN_PASSWORD 가 있을 때만)
 // /download                         테스트용 Android APK 다운로드 페이지 (src/download/routes.js)
 // GET /artwork?src=                 잠금화면·알림 플레이어용 정사각형 아트워크 (src/artwork.js)
-// GET /music/inlive/live            인라이브 회원 라이브 방송 목록(공개 방만, 1분 캐시) — 앱 뮤직 탭 (src/music/inlive.js)
+// GET /music/inlive/live            인라이브 회원 라이브 방송 목록(공개 방만, 1분 캐시, 어드민에서 숨긴 방송국 제외) — 앱 뮤직 (src/music/inlive.js)
+// GET /music/settings               어드민에서 숨긴 인스테이션 채널 id 목록 (앱이 뮤직 목록에서 뺀다)
 // GET /music/youtube                 어드민에서 고른 유튜브 재생목록·영상 (src/music/youtube.js)
 // GET /music/youtube/embed/:kind/:id 앱 WebView 용 유튜브 공식 퍼가기 플레이어 페이지 (등록·노출 중인 것만)
 
@@ -22,6 +23,7 @@ import adminRoutes from './admin/routes.js';
 import artworkRoutes from './artwork.js';
 import downloadRoutes from './download/routes.js';
 import { pool, query, queryOne } from './db.js';
+import { filterHiddenLive } from './music/channels.js';
 import { createLiveCache, fetchLiveRooms } from './music/inlive.js';
 import { embedPage, KINDS, YT_ID_RE } from './music/youtube.js';
 
@@ -199,14 +201,22 @@ app.get('/faqs', async (_req, reply) => {
 // 인라이브 라이브 방송 목록. 사이트에서 받는 데 2초쯤 걸려서 1분 동안 같은 목록을 돌려준다(받다 실패하면 지난 목록)
 const inliveLive = createLiveCache(fetchLiveRooms, { ttlMs: 60_000 });
 
+const hiddenIds = async (kind) =>
+  new Set((await query('select ref_id from music_hidden where kind = $1', [kind])).map((r) => r.ref_id));
+
 app.get('/music/inlive/live', async (req, reply) => {
   try {
-    return cached(reply, 60, { rooms: await inliveLive.get() });
+    const rooms = await inliveLive.get();
+    return cached(reply, 60, { rooms: filterHiddenLive(rooms, await hiddenIds('live')) });
   } catch (err) {
     req.log.warn({ err }, 'inlive 라이브 목록을 받지 못했어요');
     return reply.code(502).send({ error: '인라이브 방송 목록을 받지 못했어요' });
   }
 });
+
+app.get('/music/settings', async (_req, reply) =>
+  cached(reply, 60, { hidden_instation: [...(await hiddenIds('instation'))] }),
+);
 
 app.get('/music/youtube', async (_req, reply) => {
   const rows = await query(
@@ -230,7 +240,7 @@ app.get('/music/youtube/embed/:kind/:id', async (req, reply) => {
   return reply.type('text/html; charset=utf-8').send(embedPage({ kind, ytId: id }));
 });
 
-await app.register(adminRoutes);
+await app.register(adminRoutes, { getLiveRooms: () => inliveLive.get() });
 await app.register(downloadRoutes);
 await app.register(artworkRoutes);
 

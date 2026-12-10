@@ -73,6 +73,25 @@ test('검색 요청: 영상은 퍼가기 가능한 것만, 한국 기준, 키는
   assert.equal(calls[0].searchParams.get('pageToken'), 'P2');
 });
 
+test('검색 오류에 Google 이유 코드를 붙인다', async () => {
+  const fetchFn = async () =>
+    new Response(
+      JSON.stringify({
+        error: {
+          code: 403,
+          message: 'Permission denied on the service.',
+          status: 'PERMISSION_DENIED',
+          details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'API_KEY_SERVICE_BLOCKED' }],
+        },
+      }),
+      { status: 403 },
+    );
+  await assert.rejects(
+    searchYoutube({ q: 'x', type: 'video', apiKey: 'K', fetchFn }),
+    /Permission denied on the service\. \(API_KEY_SERVICE_BLOCKED\)/,
+  );
+});
+
 test('검색 오류는 유튜브가 준 이유를 담는다', async () => {
   const fetchFn = async () =>
     new Response(JSON.stringify({ error: { message: 'quota exceeded' } }), { status: 403 });
