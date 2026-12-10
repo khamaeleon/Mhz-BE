@@ -12,7 +12,8 @@
     "dev": "node --env-file=.env --watch src/server.js",
     "migrate": "node --env-file=.env scripts/migrate.js",
     "crawl:schedule": "node --env-file=.env src/crawl/run.js schedule",
-    "crawl:songs": "node --env-file=.env src/crawl/run.js songs"
+    "crawl:songs": "node --env-file=.env src/crawl/run.js songs",
+    "test": "node --test test/"
   },
   "dependencies": {
     "fastify": "^5.0.0",

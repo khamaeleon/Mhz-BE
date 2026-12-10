@@ -12,6 +12,7 @@
 // /admin                            어드민 웹페이지·API (src/admin/routes.js, ADMIN_PASSWORD 가 있을 때만)
 // /download                         테스트용 Android APK 다운로드 페이지 (src/download/routes.js)
 // GET /artwork?src=                 잠금화면·알림 플레이어용 정사각형 아트워크 (src/artwork.js)
+// GET /music/inlive/live            인라이브 회원 라이브 방송 목록(공개 방만, 1분 캐시) — 앱 뮤직 탭 (src/music/inlive.js)
 
 import Fastify from 'fastify';
 
@@ -19,6 +20,7 @@ import adminRoutes from './admin/routes.js';
 import artworkRoutes from './artwork.js';
 import downloadRoutes from './download/routes.js';
 import { pool, query, queryOne } from './db.js';
+import { createLiveCache, fetchLiveRooms } from './music/inlive.js';
 
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' } });
 
@@ -189,6 +191,18 @@ app.get('/notices', async (_req, reply) => {
 app.get('/faqs', async (_req, reply) => {
   const rows = await query('select * from faqs order by sort_order');
   return cached(reply, 300, rows);
+});
+
+// 인라이브 라이브 방송 목록. 사이트에서 받는 데 2초쯤 걸려서 1분 동안 같은 목록을 돌려준다(받다 실패하면 지난 목록)
+const inliveLive = createLiveCache(fetchLiveRooms, { ttlMs: 60_000 });
+
+app.get('/music/inlive/live', async (req, reply) => {
+  try {
+    return cached(reply, 60, { rooms: await inliveLive.get() });
+  } catch (err) {
+    req.log.warn({ err }, 'inlive 라이브 목록을 받지 못했어요');
+    return reply.code(502).send({ error: '인라이브 방송 목록을 받지 못했어요' });
+  }
 });
 
 await app.register(adminRoutes);
