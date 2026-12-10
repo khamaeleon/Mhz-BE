@@ -81,6 +81,20 @@
   progress { width: 100%; margin-top: 12px; accent-color: var(--primary); }
   #login { max-width: 360px; margin: 12vh auto 0; }
   .hidden { display: none !important; }
+  .ytsearch { display: grid; grid-template-columns: 120px 1fr auto; gap: 8px; }
+  .ytsearch select { padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font: inherit; font-size: 14px; }
+  .ytgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+  .ytcard { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface2); display: flex; flex-direction: column; }
+  .ytcard img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; display: block; }
+  .ytcard .body { padding: 8px 10px; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .ytcard .t { font-size: 13px; font-weight: 600; line-height: 1.35; }
+  .ytcard .c { font-size: 12px; color: var(--sub); }
+  .ytcard .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 6px; }
+  .ytcard a { color: var(--sub); font-size: 12px; }
+  .ytcard button { padding: 6px 12px; font-size: 13px; }
+  .ytthumb { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #000; flex: none; }
+  .chlist .item .ord { display: flex; gap: 4px; }
+  .chlist .item .ord button, .chlist .item .del { padding: 6px 10px; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -103,6 +117,7 @@
     <nav class="tabs" role="tablist">
       <button type="button" role="tab" data-tab="ads" aria-selected="true">광고 설정</button>
       <button type="button" role="tab" data-tab="channels" aria-selected="false">채널</button>
+      <button type="button" role="tab" data-tab="youtube" aria-selected="false">유튜브</button>
       <button type="button" role="tab" data-tab="apk" aria-selected="false">APK 배포</button>
       <button type="button" role="tab" data-tab="urls" aria-selected="false">채널 URL</button>
     </nav>
@@ -136,6 +151,29 @@
           <progress id="apkProgress" max="1" value="0" class="hidden"></progress>
           <div class="actions"><span class="msg" data-msg></span><button class="primary">올리기</button></div>
         </form>
+      </section>
+    </div>
+
+    <div data-panel="youtube" class="hidden">
+      <section>
+        <h2>유튜브 검색</h2>
+        <p class="desc">검색해서 <b>추가</b>를 누르면 앱 뮤직 &gt; 유튜브에 나와요(1분 안에 반영). 다른 앱에서 재생(퍼가기)이 막힌 항목은 추가되지 않아요. 앱은 유튜브 공식 플레이어로 화면이 켜져 있을 때만 재생해요. 검색은 하루 약 100번까지(YouTube API 무료 할당량).</p>
+        <form id="ytSearch" class="ytsearch">
+          <select name="type" aria-label="검색 종류">
+            <option value="playlist">재생목록</option>
+            <option value="video">영상</option>
+          </select>
+          <input type="search" name="q" placeholder="예: AI 음악, AI 발라드, Suno playlist" spellcheck="false" required />
+          <button class="primary">검색</button>
+        </form>
+        <p class="msg" id="ytMsg"></p>
+        <div class="ytgrid" id="ytResults"></div>
+        <div class="actions"><button type="button" id="ytMore" class="hidden">더 보기</button></div>
+      </section>
+      <section>
+        <h2>앱에 나오는 목록</h2>
+        <p class="desc">스위치를 끄면 앱에서 숨어요. ↑↓ 로 순서를 바꿔요(위가 먼저).</p>
+        <div class="chlist" id="ytList"></div>
       </section>
     </div>
 
@@ -288,9 +326,120 @@
     document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== name));
     try { localStorage.setItem('mhz-admin-tab', name); } catch {}
     if (name === 'channels') loadChannels();
+    if (name === 'youtube') loadYoutube();
     if (name === 'apk') loadApk();
     if (name === 'urls') loadChannelUrls();
   }
+
+
+  /* ---------- 유튜브 (검색 → 추가 → 앱 노출 관리) ---------- */
+  const YT_KIND = { playlist: '재생목록', video: '영상' };
+  const ytWatch = (i) => (i.kind === 'playlist' ? 'https://www.youtube.com/playlist?list=' : 'https://www.youtube.com/watch?v=') + encodeURIComponent(i.ytId ?? i.yt_id);
+  let ytQuery = null; // { q, type, pageToken }
+
+  function ytCard(item) {
+    const card = document.createElement('div');
+    card.className = 'ytcard';
+    const img = document.createElement('img');
+    img.loading = 'lazy'; img.alt = '';
+    if (item.thumbnail) img.src = item.thumbnail;
+    const body = document.createElement('div');
+    body.className = 'body';
+    const t = document.createElement('div'); t.className = 't'; t.textContent = item.title;
+    const c = document.createElement('div'); c.className = 'c';
+    c.textContent = [item.channelTitle, YT_KIND[item.kind], item.itemCount != null ? `${item.itemCount}곡` : ''].filter(Boolean).join(' · ');
+    const row = document.createElement('div'); row.className = 'row';
+    const a = document.createElement('a'); a.href = ytWatch(item); a.target = '_blank'; a.rel = 'noopener'; a.textContent = '유튜브에서 보기';
+    const btn = document.createElement('button');
+    const setAdded = () => { btn.textContent = '추가됨'; btn.disabled = true; btn.className = ''; };
+    if (item.registered) setAdded(); else { btn.textContent = '추가'; btn.className = 'primary'; }
+    btn.addEventListener('click', async () => {
+      btn.disabled = true; btn.textContent = '확인 중…';
+      try {
+        await api('/youtube', { method: 'POST', body: { kind: item.kind, ytId: item.ytId, title: item.title, channelTitle: item.channelTitle, thumbnail: item.thumbnail } });
+        setAdded();
+        loadYoutubeList();
+      } catch (err) {
+        btn.disabled = false; btn.textContent = '추가';
+        $('#ytMsg').textContent = '✕ ' + err.message; $('#ytMsg').className = 'msg err';
+      }
+    });
+    row.append(a, btn);
+    body.append(t, c, row);
+    card.append(img, body);
+    return card;
+  }
+
+  async function ytRunSearch(more) {
+    const msg = $('#ytMsg');
+    msg.textContent = '검색 중…'; msg.className = 'msg';
+    const p = new URLSearchParams({ q: ytQuery.q, type: ytQuery.type });
+    if (more && ytQuery.pageToken) p.set('pageToken', ytQuery.pageToken);
+    try {
+      const { items, nextPageToken } = await api('/youtube/search?' + p);
+      if (!more) $('#ytResults').replaceChildren();
+      items.forEach((i) => $('#ytResults').append(ytCard(i)));
+      ytQuery.pageToken = nextPageToken;
+      $('#ytMore').classList.toggle('hidden', !nextPageToken);
+      msg.textContent = items.length || more ? '' : '검색 결과가 없어요';
+    } catch (err) {
+      msg.textContent = '✕ ' + err.message; msg.className = 'msg err';
+    }
+  }
+  $('#ytSearch').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target;
+    ytQuery = { q: f.q.value.trim(), type: f.type.value, pageToken: null };
+    if (ytQuery.q) ytRunSearch(false);
+  });
+  $('#ytMore').addEventListener('click', () => ytQuery && ytRunSearch(true));
+
+  async function loadYoutubeList() {
+    const box = $('#ytList');
+    let items;
+    try {
+      ({ items } = await api('/youtube'));
+    } catch (err) {
+      box.textContent = '✕ ' + err.message;
+      return;
+    }
+    box.replaceChildren();
+    if (!items.length) { box.textContent = '아직 추가한 항목이 없어요. 위에서 검색해 추가해 주세요.'; return; }
+    items.forEach((it, idx) => {
+      const item = document.createElement('div');
+      item.className = 'item' + (it.is_active ? '' : ' off');
+      const img = document.createElement('img'); img.className = 'ytthumb'; img.alt = ''; if (it.thumbnail_url) img.src = it.thumbnail_url;
+      const name = document.createElement('div'); name.className = 'name';
+      const a = document.createElement('a'); a.href = ytWatch({ kind: it.kind, ytId: it.yt_id }); a.target = '_blank'; a.rel = 'noopener'; a.textContent = it.title; a.style.color = 'inherit';
+      const sub = document.createElement('small'); sub.textContent = [it.channel_title, YT_KIND[it.kind]].filter(Boolean).join(' · ');
+      name.append(a, sub);
+      const ord = document.createElement('div'); ord.className = 'ord';
+      const swap = async (other) => {
+        if (!other) return;
+        await api('/youtube/' + it.id, { method: 'PUT', body: { sort_order: other.sort_order } });
+        await api('/youtube/' + other.id, { method: 'PUT', body: { sort_order: it.sort_order === other.sort_order ? it.sort_order + 1 : it.sort_order } });
+        loadYoutubeList();
+      };
+      const up = document.createElement('button'); up.type = 'button'; up.textContent = '↑'; up.disabled = idx === 0; up.addEventListener('click', () => swap(items[idx - 1]).catch((e) => alert(e.message)));
+      const down = document.createElement('button'); down.type = 'button'; down.textContent = '↓'; down.disabled = idx === items.length - 1; down.addEventListener('click', () => swap(items[idx + 1]).catch((e) => alert(e.message)));
+      ord.append(up, down);
+      const sw = document.createElement('label'); sw.className = 'switch';
+      const input = document.createElement('input'); input.type = 'checkbox'; input.checked = it.is_active; input.setAttribute('aria-label', `${it.title} 앱에 표시`);
+      sw.append(input, document.createElement('span'));
+      input.addEventListener('change', async () => {
+        try { await api('/youtube/' + it.id, { method: 'PUT', body: { is_active: input.checked } }); item.classList.toggle('off', !input.checked); }
+        catch (err) { input.checked = !input.checked; alert(err.message); }
+      });
+      const del = document.createElement('button'); del.type = 'button'; del.className = 'del'; del.textContent = '삭제';
+      del.addEventListener('click', async () => {
+        if (!confirm(`'${it.title}' 을(를) 목록에서 지울까요?`)) return;
+        try { await api('/youtube/' + it.id, { method: 'DELETE' }); loadYoutubeList(); } catch (err) { alert(err.message); }
+      });
+      item.append(img, name, ord, sw, del);
+      box.append(item);
+    });
+  }
+  function loadYoutube() { loadYoutubeList(); }
 
   /* ---------- 채널 URL 문서 ---------- */
   // docs/channels-sample.md 의 '## 채널' 제목과 '- 라벨: URL (설명)' 줄만 그린다

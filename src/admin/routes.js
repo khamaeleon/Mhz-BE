@@ -13,6 +13,7 @@
 //   조각으로 나누는 이유: 앞단 nginx 의 요청 크기 제한(기본 1MB)을 설정 변경 없이 피하려고
 // GET  /admin/api/channels            채널 목록(활성 여부 포함)
 // PUT  /admin/api/channels/:id {is_active}   채널 켜기/끄기 — 끄면 GET /channels·검색·수집에서 빠지고 앱 목록에서 숨는다
+// /admin/api/youtube...               유튜브 검색·등록·노출 관리 (src/admin/youtube.js)
 //
 // 로그인: .env 의 ADMIN_PASSWORD 하나. 없으면 어드민 전체를 닫는다(404).
 // 세션 쿠키는 HttpOnly·SameSite=Strict·Path=/admin, https 로 들어오면 Secure. 비밀번호를 바꾸면 기존 세션은 모두 무효.
@@ -25,6 +26,7 @@ import { readFile } from 'node:fs/promises';
 import { query } from '../db.js';
 import { appendChunk, CHUNK_MAX, currentApk, finishUpload, startUpload } from '../download/store.js';
 import { DEFAULTS, EDITABLE_KEYS, validate, withDefaults } from './settings.js';
+import youtubeAdminRoutes from './youtube.js';
 
 const PAGE = readFileSync(new URL('./page.html', import.meta.url), 'utf8');
 /** '채널 URL' 탭 문서(채널별 미디어·편성표·선곡표 원본 URL 샘플). Dockerfile 이 docs 폴더를 같이 넣는다 */
@@ -104,7 +106,7 @@ export default async function adminRoutes(app) {
   app.get('/admin', async (_req, reply) => {
     reply.header(
       'content-security-policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     );
     return reply.type('text/html; charset=utf-8').send(PAGE);
   });
@@ -189,6 +191,10 @@ export default async function adminRoutes(app) {
     req.log.info({ ip: clientIp(req), id, isActive }, '어드민 채널 활성 변경');
     return { ok: true, channel: rows[0] };
   });
+
+  /* ---------- 유튜브 (검색·등록) ---------- */
+
+  await app.register(youtubeAdminRoutes, { query });
 
   /* ---------- oaple 광고 응답 확인 ---------- */
 

@@ -1,0 +1,97 @@
+// 어드민 '유튜브' 탭 API (adminRoutes 안에서 등록 — 로그인·Origin 검사 훅이 그대로 적용된다)
+//
+// GET    /admin/api/youtube/search?q=&type=playlist|video&pageToken=   유튜브 검색(등록 여부 표시)
+// GET    /admin/api/youtube                                        등록한 목록
+// POST   /admin/api/youtube {kind, ytId, title?, channelTitle?, thumbnail?}   추가(퍼가기 가능한지 확인 후)
+// PUT    /admin/api/youtube/:id {is_active?, sort_order?}           앱 노출 켜기/끄기·순서
+// DELETE /admin/api/youtube/:id                                    삭제
+//
+// query·apiKey·fetchFn 은 테스트에서 바꿔 넣을 수 있게 옵션으로 받는다.
+
+import { checkEmbeddable, KINDS, parseAddBody, searchYoutube } from '../music/youtube.js';
+
+export default async function youtubeAdminRoutes(app, { query, apiKey = process.env.YOUTUBE_API_KEY ?? '', fetchFn = fetch }) {
+  app.get('/admin/api/youtube/search', async (req, reply) => {
+    if (!apiKey) return reply.code(503).send({ error: '서버 .env 에 YOUTUBE_API_KEY 가 없어요' });
+    const q = String(req.query.q ?? '').trim().slice(0, 100);
+    const type = String(req.query.type ?? 'playlist');
+    const pageToken = String(req.query.pageToken ?? '').slice(0, 100) || undefined;
+    if (!q) return reply.code(400).send({ error: '검색어를 넣어 주세요' });
+    if (!KINDS.includes(type)) return reply.code(400).send({ error: '재생목록 또는 영상만 검색할 수 있어요' });
+    let result;
+    try {
+      result = await searchYoutube({ q, type, apiKey, pageToken, fetchFn });
+    } catch (err) {
+      req.log.warn({ err }, '유튜브 검색 실패');
+      return reply.code(502).send({ error: `유튜브 검색 실패: ${err.message}` });
+    }
+    const registered = new Set((await query('select kind, yt_id from music_youtube')).map((r) => `${r.kind}:${r.yt_id}`));
+    return {
+      items: result.items.map((i) => ({ ...i, registered: registered.has(`${i.kind}:${i.ytId}`) })),
+      nextPageToken: result.nextPageToken,
+    };
+  });
+
+  app.get('/admin/api/youtube', async () => ({
+    items: await query('select * from music_youtube order by sort_order, id'),
+  }));
+
+  app.post('/admin/api/youtube', async (req, reply) => {
+    const parsed = parseAddBody(req.body);
+    if (!parsed.ok) return reply.code(400).send({ error: parsed.error });
+    const { kind, ytId, title, channelTitle, thumbnail } = parsed.value;
+    let embed;
+    try {
+      embed = await checkEmbeddable(kind, ytId, fetchFn);
+    } catch (err) {
+      return reply.code(502).send({ error: `유튜브 확인 실패: ${err.message}` });
+    }
+    if (!embed.ok) return reply.code(400).send({ error: '다른 앱에서 재생(퍼가기)이 막혀 있거나 없는 항목이에요' });
+    const rows = await query(
+      `insert into music_youtube (kind, yt_id, title, channel_title, thumbnail_url, sort_order)
+       values ($1, $2, $3, $4, $5, coalesce((select max(sort_order) from music_youtube), 0) + 10)
+       on conflict (kind, yt_id) do update
+         set title = excluded.title, channel_title = excluded.channel_title,
+             thumbnail_url = coalesce(excluded.thumbnail_url, music_youtube.thumbnail_url), is_active = true
+       returning *`,
+      // 제목·채널은 어드민이 검색 결과에서 본 값 우선(oEmbed 는 앨범 재생목록에 'Top songs' 처럼 일반 제목을 준다)
+      [kind, ytId, title || embed.title || ytId, channelTitle || embed.author || null, thumbnail],
+    );
+    req.log.info({ kind, ytId }, '어드민 유튜브 추가');
+    return { ok: true, item: rows[0] };
+  });
+
+  const parseId = (req, reply) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      reply.code(400).send({ error: '잘못된 id' });
+      return null;
+    }
+    return id;
+  };
+
+  app.put('/admin/api/youtube/:id', async (req, reply) => {
+    const id = parseId(req, reply);
+    if (id === null) return reply;
+    const { is_active: isActive, sort_order: sortOrder } = req.body ?? {};
+    if (isActive === undefined && sortOrder === undefined) return reply.code(400).send({ error: '바꿀 값이 없어요' });
+    if (isActive !== undefined && typeof isActive !== 'boolean') return reply.code(400).send({ error: 'is_active 가 올바르지 않아요' });
+    if (sortOrder !== undefined && !Number.isInteger(sortOrder)) return reply.code(400).send({ error: 'sort_order 가 올바르지 않아요' });
+    const rows = await query(
+      `update music_youtube
+          set is_active = coalesce($2, is_active), sort_order = coalesce($3, sort_order)
+        where id = $1 returning id`,
+      [id, isActive ?? null, sortOrder ?? null],
+    );
+    if (!rows[0]) return reply.code(404).send({ error: '없는 항목이에요' });
+    return { ok: true };
+  });
+
+  app.delete('/admin/api/youtube/:id', async (req, reply) => {
+    const id = parseId(req, reply);
+    if (id === null) return reply;
+    const rows = await query('delete from music_youtube where id = $1 returning id', [id]);
+    if (!rows[0]) return reply.code(404).send({ error: '없는 항목이에요' });
+    return { ok: true };
+  });
+}

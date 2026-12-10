@@ -13,6 +13,8 @@
 // /download                         테스트용 Android APK 다운로드 페이지 (src/download/routes.js)
 // GET /artwork?src=                 잠금화면·알림 플레이어용 정사각형 아트워크 (src/artwork.js)
 // GET /music/inlive/live            인라이브 회원 라이브 방송 목록(공개 방만, 1분 캐시) — 앱 뮤직 탭 (src/music/inlive.js)
+// GET /music/youtube                 어드민에서 고른 유튜브 재생목록·영상 (src/music/youtube.js)
+// GET /music/youtube/embed/:kind/:id 앱 WebView 용 유튜브 공식 퍼가기 플레이어 페이지 (등록·노출 중인 것만)
 
 import Fastify from 'fastify';
 
@@ -21,6 +23,7 @@ import artworkRoutes from './artwork.js';
 import downloadRoutes from './download/routes.js';
 import { pool, query, queryOne } from './db.js';
 import { createLiveCache, fetchLiveRooms } from './music/inlive.js';
+import { embedPage, KINDS, YT_ID_RE } from './music/youtube.js';
 
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' } });
 
@@ -203,6 +206,28 @@ app.get('/music/inlive/live', async (req, reply) => {
     req.log.warn({ err }, 'inlive 라이브 목록을 받지 못했어요');
     return reply.code(502).send({ error: '인라이브 방송 목록을 받지 못했어요' });
   }
+});
+
+app.get('/music/youtube', async (_req, reply) => {
+  const rows = await query(
+    `select id, kind, yt_id, title, channel_title, thumbnail_url
+       from music_youtube where is_active order by sort_order, id`,
+  );
+  return cached(reply, 60, rows);
+});
+
+app.get('/music/youtube/embed/:kind/:id', async (req, reply) => {
+  const { kind, id } = req.params;
+  if (!KINDS.includes(kind) || !YT_ID_RE.test(id)) return reply.code(400).send({ error: '잘못된 주소' });
+  // 아무 영상이나 띄우는 페이지가 되지 않게, 어드민에서 등록해 켜 둔 것만
+  const row = await queryOne('select 1 from music_youtube where kind = $1 and yt_id = $2 and is_active', [kind, id]);
+  if (!row) return reply.code(404).send({ error: '없는 항목이에요' });
+  reply.header(
+    'content-security-policy',
+    "default-src 'none'; style-src 'unsafe-inline'; frame-src https://www.youtube.com; base-uri 'none'",
+  );
+  reply.header('cache-control', 'public, max-age=300');
+  return reply.type('text/html; charset=utf-8').send(embedPage({ kind, ytId: id }));
 });
 
 await app.register(adminRoutes);
