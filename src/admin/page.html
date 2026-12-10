@@ -113,6 +113,15 @@
   .subtabs { display: flex; gap: 6px; margin: -6px 0 16px; }
   .subtabs button { padding: 7px 14px; border-radius: 999px; font-size: 13px; background: var(--surface2); color: var(--sub); }
   .subtabs button[aria-selected=true] { background: var(--text); color: var(--bg); }
+  .guide h3 { font-size: 15px; margin: 22px 0 8px; }
+  .guide ul { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.65; }
+  .guide li { margin: 4px 0; }
+  .guide code { background: var(--surface2); padding: 1px 6px; border-radius: 5px; font-size: 12.5px; }
+  .guide ul.check { list-style: none; padding-left: 0; }
+  .guide ul.check li::before { content: '☐ '; color: var(--sub); }
+  .badge { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; margin-left: 8px; vertical-align: middle; }
+  .badge.warn { background: rgba(255, 196, 0, .15); color: #ffc400; }
+  .badge.ok { background: rgba(61, 220, 151, .15); color: var(--ok); }
 </style>
 </head>
 <body>
@@ -136,12 +145,92 @@
       <button type="button" role="tab" data-tab="ads" aria-selected="true">광고 설정</button>
       <button type="button" role="tab" data-tab="manage" aria-selected="false">채널 관리</button>
       <button type="button" role="tab" data-tab="apk" aria-selected="false">APK 배포</button>
-      <button type="button" role="tab" data-tab="urls" aria-selected="false">라디오 채널 URL 가이드</button>
+      <button type="button" role="tab" data-tab="guide" aria-selected="false">가이드</button>
     </nav>
+
+    <nav class="subtabs hidden" id="guideNav" data-group="guide" role="tablist" aria-label="가이드">
+      <button type="button" role="tab" data-sub="urls" aria-selected="true">라디오 채널 가이드</button>
+      <button type="button" role="tab" data-sub="guide-music" aria-selected="false">뮤직 채널 가이드</button>
+      <button type="button" role="tab" data-sub="guide-youtube" aria-selected="false">유튜브 채널 가이드</button>
+    </nav>
+
+    <div data-panel="guide-music" class="hidden">
+      <section class="guide">
+        <h2>뮤직 채널 가이드 (인라이브) <span class="badge warn">제휴 전 · 개발용</span></h2>
+        <p class="desc">앱 LIVE 탭 &gt; <b>뮤직</b>에 나오는 인라이브 채널의 현재 연동 방식과 문제점, 제휴 방향이에요. 2026-12-10 기준.</p>
+
+        <h3>지금 연동 방식</h3>
+        <ul>
+          <li><b>인스테이션 17채널</b>(인라이브가 직접 운영하는 24시간 음악·ASMR): 앱에 고정된 스트림 주소 <code>http://live01.inlive.co.kr:&lt;포트&gt;/</code>(SHOUTcast, AAC+ 128kbps)로 바로 재생. 지금 나오는 곡은 같은 서버의 상태 페이지(<code>/7.html</code>)에서 읽어요.</li>
+          <li><b>회원 라이브 방송</b>(약 190곳): 우리 서버가 인라이브 '라이브 방송 전체' 페이지와 같은 방식으로 목록을 1분마다 받아 앱에 줘요(<code>GET /music/inlive/live</code>). 재생은 앱이 방송국의 공개 재생목록 <code>listen.pls</code> 에서 주소를 받아서 해요.</li>
+          <li>비공개(🔒)·회원 전용 방은 빼고 공개 방만 보여 줘요. 채널 관리 &gt; 뮤직 채널에서 채널·방송국별로 숨길 수 있어요.</li>
+        </ul>
+
+        <h3>문제점</h3>
+        <ul>
+          <li><b>이용약관:</b> 인라이브 이용약관 제6조 ⑪ "회사가 정하지 않은 방식으로 서비스를 이용하는 행위"에 우리 앱의 재송신이 해당할 수 있어요. 운영정책에도 "회사의 동의 없이 직·간접적인 광고나 상업적 목적으로 운영되는 경우"가 제재 대상으로 있어요.</li>
+          <li><b>음악 저작권:</b> 회원 방송은 DJ가 시중 음원(트로트·가요·팝)을 트는 방송이에요. 인라이브가 사용료를 내더라도 보통 인라이브 서비스 안에서만 유효해서, 우리 앱에서 틀면 우리도 음저협(작사·작곡)·음실련(실연자)·음산협(음반 제작자)과 따로 계약해야 할 가능성이 커요. 방송 자체의 저작권은 진행한 회원(DJ)에게 있어요(약관 제10조).</li>
+          <li><b>http 전용:</b> https 스트림이 없어서 iOS 는 <code>inlive.co.kr</code> 만 보안 예외로 열었고, Android 는 앱 전체에서 http 를 허용했어요.</li>
+          <li><b>주소가 바뀔 수 있음:</b> 운영정책상 서버 점검 뒤 주소·포트가 임의로 바뀔 수 있어요. 인스테이션 주소는 앱에 고정돼 있어 바뀌면 앱 업데이트가 필요해요.</li>
+          <li><b>목록 수집이 사이트 구조에 기대고 있음:</b> 인라이브가 웹페이지를 바꾸면 라이브 목록을 못 받을 수 있어요(받다 실패하면 지난 목록을 유지).</li>
+        </ul>
+
+        <h3>제휴 방향</h3>
+        <ul>
+          <li><b>문의처:</b> help_inlive@ilv.co.kr · 1588-1164 · 인라이브 사이트 '제휴 / 1:1문의'</li>
+          <li><b>받아야 할 것:</b> ① 제3자 앱 재송신 허락 ② 음원 저작권 처리 범위(누가 사용료를 내는지) ③ https 고정 스트림 주소와 공식 방송 목록 API ④ 우리 앱 광고(오디오·배너) 허용 여부 ⑤ 비용·수익 배분 ⑥ 청취 통계 공유(인라이브에도 청취자가 늘어나는 이점)</li>
+          <li><b>제휴 뒤 바꿀 것:</b> 서버 <code>src/music/inlive.js</code> 의 <code>fetchLiveRooms</code> 를 공식 API 로, 스트림을 https 로 바꾸고 http 예외 설정을 없애요.</li>
+        </ul>
+
+        <h3>출시 전 체크</h3>
+        <ul class="check">
+          <li>인라이브 서면 제휴(재송신·광고 허용)</li>
+          <li>음원 저작권 처리 확인(필요하면 3단체 계약)</li>
+          <li>https 스트림 전환 · http 예외 제거</li>
+        </ul>
+      </section>
+    </div>
+
+    <div data-panel="guide-youtube" class="hidden">
+      <section class="guide">
+        <h2>유튜브 채널 가이드 (AI음원모음) <span class="badge ok">정책 안에서 사용 중</span></h2>
+        <p class="desc">앱 LIVE 탭 &gt; <b>AI음원모음</b>에 나오는 유튜브 채널의 동작 방식과 지켜야 할 정책, 백그라운드 재생이 되는 AI 음원을 얻는 방향이에요. 2026-12-10 기준.</p>
+
+        <h3>지금 동작 방식</h3>
+        <ul>
+          <li>채널 관리 &gt; 유튜브 채널에서 YouTube Data API 로 검색해 고른 재생목록·영상만 앱에 나와요. 추가할 때 다른 앱에서 재생(퍼가기)이 허용됐는지 확인해요.</li>
+          <li>앱은 우리 서버의 재생 페이지(<code>/music/youtube/embed/…</code>)에 유튜브 <b>공식 퍼가기 플레이어</b>를 넣어 띄워요. 라디오 플레이어와는 따로 동작해요.</li>
+          <li>검색 키는 서버 <code>.env</code> 의 <code>YOUTUBE_API_KEY</code>. 검색 1번에 100 유닛, 하루 10,000 유닛(약 100번)까지 무료예요.</li>
+        </ul>
+
+        <h3>유튜브 정책상 지켜야 할 것</h3>
+        <ul>
+          <li><b>오디오만 떼어 쓰기 금지:</b> yt-dlp 같은 도구로 소리만 뽑아 우리 플레이어에서 틀면 약관 위반이에요(스토어 퇴출·키 차단 위험). AI 음원이어도 같아요.</li>
+          <li><b>백그라운드 재생 금지:</b> 앱을 내리거나 화면을 끄면 재생이 멈춰야 해요(앱이 플레이어를 없애서 멈춰요). 잠금화면 조작도 안 돼요.</li>
+          <li><b>플레이어를 가리거나 바꾸지 않기:</b> 플레이어 위에 우리 광고를 얹으면 안 돼요.</li>
+          <li><b>API 키 제한:</b> '웹사이트' 제한을 걸면 서버 호출이 막혀요(<code>ACCESS_DENIED</code>). 'IP 주소'(서버 공인 IP) 또는 '없음' + API 제한 'YouTube Data API v3' 로 두세요.</li>
+        </ul>
+
+        <h3>문제점</h3>
+        <ul>
+          <li>라디오처럼 <b>백그라운드로 들을 수 없어요.</b> 화면을 켜 두고 봐야 해요.</li>
+          <li>업로더가 영상을 지우거나 비공개·퍼가기 금지로 바꾸면 재생이 안 돼요. 가끔 목록을 열어 점검하세요.</li>
+          <li>'AI 음원'인지는 유튜브가 알려 주지 않아서 운영자가 직접 골라야 해요.</li>
+        </ul>
+
+        <h3>백그라운드 재생되는 AI 음원을 얻는 방향</h3>
+        <ul>
+          <li><b>AMU CHARTS</b>(amucharts.com, 한국 AI 음악 스트리밍 SNS — 월간 TOP 100·테마 플레이리스트): 저작권은 창작자에게 있고 제3자 이용엔 별도 동의가 필요해요. 공개 API 가 없어 <b>제휴 전에는 수집하지 않아요</b>. 1:1 문의(로그인 필요)로 TOP 100·테마 목록 API, 백그라운드 재생, 창작자 동의 처리, 앱 재생수를 AMU 차트에 반영하는 방안을 제안해요.</li>
+          <li><b>Loudly Music API</b>: 카탈로그 조회(<code>GET /api/songs</code>, 무드·장르·키로 검색, MP3 주소 제공)와 최종 사용자 서비스 권리(Sub-license)는 <b>월 구독에만</b> 있어요(1,000곡 생성 기준 월 $125~, 무료·종량제는 카탈로그 막힘). 생성 없이 카탈로그만 쓰는 요금과 앱 스트리밍·우리 서버 저장 허용 여부를 영업팀에 서면 확인해야 해요. 서버 <code>.env</code> 키 이름은 <code>LOUDLY_API_KEY</code>.</li>
+          <li><b>AI 음원 제작자와 직접 계약:</b> 음원 파일과 앱 스트리밍 허락을 받아 우리 저장소(S3)에 올리면 라디오처럼 백그라운드·잠금화면까지 돼요. 정식 유통된 곡("Topic" 채널)은 유통사와도 확인이 필요해요.</li>
+          <li><b>직접 생성:</b> ElevenLabs Music(Creator 플랜 이상 스트리밍 배포 허용) · Stable Audio · Suno 유료 플랜으로 만든 곡은 상업적 이용이 가능해요(약관은 계약 전 다시 확인).</li>
+        </ul>
+      </section>
+    </div>
 
     <div data-panel="urls" class="hidden">
       <section>
-        <h2>채널별 미디어 · 편성표 · 선곡표 URL</h2>
+        <h2>라디오 채널 가이드 · 미디어 · 편성표 · 선곡표 URL</h2>
         <p class="desc">방송사 원본 URL 샘플이에요(날짜·프로그램 코드는 예시). 미디어가 API 인 채널은 응답에 들어 있는 스트림 주소로 재생하고, 그 주소는 곧 만료돼서 매번 새로 받아요. 내용은 서버의 docs/channels-sample.md 예요.</p>
         <div class="actions"><button type="button" id="urlDownload" disabled>문서 다운로드 (.txt)</button></div>
         <div class="urldoc" id="urlDoc"></div>
@@ -171,7 +260,7 @@
       </section>
     </div>
 
-    <nav class="subtabs hidden" id="manageNav" role="tablist" aria-label="채널 관리">
+    <nav class="subtabs hidden" id="manageNav" data-group="manage" role="tablist" aria-label="채널 관리">
       <button type="button" role="tab" data-sub="channels" aria-selected="true">라디오 채널</button>
       <button type="button" role="tab" data-sub="music" aria-selected="false">뮤직 채널</button>
       <button type="button" role="tab" data-sub="youtube" aria-selected="false">유튜브 채널</button>
@@ -360,17 +449,21 @@
   }
 
   /* ---------- 탭 ---------- */
-  // '채널 관리' 탭 안의 하위 화면 (라디오 채널 · 뮤직 채널 · 유튜브 채널)
-  const MANAGE_SUBS = ['channels', 'music', 'youtube'];
-  let manageSub = 'channels';
+  // 하위 메뉴가 있는 위 탭: 채널 관리(라디오·뮤직·유튜브 채널), 가이드(라디오·뮤직·유튜브 채널 가이드)
+  const SUB_GROUPS = { manage: ['channels', 'music', 'youtube'], guide: ['urls', 'guide-music', 'guide-youtube'] };
+  const currentSub = { manage: 'channels', guide: 'urls' };
 
-  /** name: 위 탭 이름(ads·manage·apk·urls) 또는 채널 관리 하위 화면 이름(channels·music·youtube) */
+  /** name: 위 탭 이름(ads·manage·apk·guide) 또는 하위 화면 이름(channels·music·youtube·urls·guide-music·guide-youtube) */
   function selectTab(name) {
-    if (MANAGE_SUBS.includes(name)) { manageSub = name; name = 'manage'; }
-    const panel = name === 'manage' ? manageSub : name;
+    const group = Object.keys(SUB_GROUPS).find((g) => SUB_GROUPS[g].includes(name));
+    if (group) { currentSub[group] = name; name = group; }
+    const panel = SUB_GROUPS[name] ? currentSub[name] : name;
     document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
-    document.querySelectorAll('[data-sub]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sub === manageSub)));
-    $('#manageNav').classList.toggle('hidden', name !== 'manage');
+    document.querySelectorAll('nav[data-group]').forEach((nav) => {
+      const g = nav.dataset.group;
+      nav.classList.toggle('hidden', g !== name);
+      nav.querySelectorAll('[data-sub]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sub === currentSub[g])));
+    });
     document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== panel));
     try { localStorage.setItem('mhz-admin-tab', panel); } catch {}
     name = panel;
@@ -857,7 +950,7 @@
     show('app');
     let tab = 'ads';
     try { tab = localStorage.getItem('mhz-admin-tab') || 'ads'; } catch {}
-    selectTab(['channels', 'music', 'youtube', 'apk', 'urls'].includes(tab) ? tab : 'ads');
+    selectTab(['channels', 'music', 'youtube', 'apk', 'urls', 'guide-music', 'guide-youtube'].includes(tab) ? tab : 'ads');
   }
 
   function bindSave(form, key) {
