@@ -270,14 +270,20 @@
       <section>
         <h2>유튜브 검색</h2>
         <p class="desc">검색해서 <b>추가</b>를 누르면 앱 LIVE 탭의 <b>AI음원모음</b>에 나와요(1분 안에 반영). 다른 앱에서 재생(퍼가기)이 막힌 항목은 추가되지 않아요. 앱은 유튜브 공식 플레이어로 화면이 켜져 있을 때만 재생해요. 검색은 하루 약 100번까지(YouTube API 무료 할당량).</p>
+        <div class="chips" id="ytModes" aria-label="검색 방식" style="margin-bottom:10px">
+          <button type="button" data-mode="title">제목</button>
+          <button type="button" data-mode="url">영상</button>
+          <button type="button" data-mode="handle">핸들</button>
+        </div>
         <form id="ytSearch" class="ytsearch">
-          <select name="type" aria-label="검색 종류">
+          <select name="type" aria-label="찾을 종류">
             <option value="playlist">재생목록</option>
             <option value="video">영상</option>
           </select>
-          <input type="search" name="q" placeholder="예: AI 음악, AI 발라드, Suno playlist" spellcheck="false" required />
+          <input type="search" name="q" spellcheck="false" autocomplete="off" required />
           <button class="primary">검색</button>
         </form>
+        <p class="hint" id="ytHint"></p>
         <p class="msg" id="ytMsg"></p>
         <div class="ytgrid" id="ytResults"></div>
         <div class="actions"><button type="button" id="ytMore" class="hidden">더 보기</button></div>
@@ -352,10 +358,12 @@
 
     <section>
       <h2>AdMob 광고 단위</h2>
-      <p class="desc">영역별 광고 단위 ID(<code>ca-app-pub-…/…</code>)예요. 앱 ID는 앱 빌드에 들어가서 여기서 바꿀 수 없어요. 개발 빌드는 항상 구글 테스트 광고를 써요.</p>
+      <p class="desc">영역별 사용 여부와 광고 단위 ID(<code>ca-app-pub-…/…</code>)예요. 바꾼 값은 앱을 다시 실행하면 반영돼요(최대 5분 캐시). 앱 ID는 앱 빌드에 들어가서 여기서 바꿀 수 없어요. 개발 빌드는 항상 구글 테스트 광고를 써요.</p>
       <form id="admobForm">
         <fieldset>
           <legend>LIVE 탭 네이티브 광고</legend>
+          <label class="toggle"><input type="checkbox" name="live_native.enabled" /> 사용</label>
+          <div class="hint">끄면 LIVE 목록에서 광고 칸이 빠지고 광고를 요청하지 않아요.</div>
           <div class="grid2">
             <div><label>iOS</label><input type="text" name="live_native.ios" spellcheck="false" /></div>
             <div><label>Android</label><input type="text" name="live_native.android" spellcheck="false" /></div>
@@ -363,6 +371,8 @@
         </fieldset>
         <fieldset>
           <legend>편성 탭 배너</legend>
+          <label class="toggle"><input type="checkbox" name="schedule_banner.enabled" /> 사용</label>
+          <div class="hint">끄면 편성표 사이의 배너 자리가 빠지고 광고를 요청하지 않아요.</div>
           <div class="grid2">
             <div><label>iOS</label><input type="text" name="schedule_banner.ios" spellcheck="false" /></div>
             <div><label>Android</label><input type="text" name="schedule_banner.android" spellcheck="false" /></div>
@@ -423,7 +433,7 @@
   }
 
   /* 채널별 프리롤 지면 입력칸 (이름 preroll.channels.<채널 id>) */
-  function renderChannels(channels) {
+  function renderPrerollChannels(channels) {
     const box = $('#prerollChannels');
     box.replaceChildren();
     for (const c of channels) {
@@ -478,7 +488,25 @@
   /* ---------- 유튜브 (검색 → 추가 → 앱 노출 관리) ---------- */
   const YT_KIND = { playlist: '재생목록', video: '영상' };
   const ytWatch = (i) => (i.kind === 'playlist' ? 'https://www.youtube.com/playlist?list=' : 'https://www.youtube.com/watch?v=') + encodeURIComponent(i.ytId ?? i.yt_id);
-  let ytQuery = null; // { q, type, pageToken }
+  let ytQuery = null; // { mode, q, type, pageToken }
+  // 검색 방식: 제목(키워드 검색 100 유닛) · 영상(주소·id로 바로 찾기 1 유닛) · 핸들(@채널의 재생목록/영상 2~3 유닛)
+  const YT_MODES = {
+    title: { placeholder: '예: AI 음악, AI 발라드, Suno playlist', hint: '제목·설명으로 검색해요. 검색 1번에 할당량 100을 써요(하루 약 100번).' },
+    url: { placeholder: '예: https://www.youtube.com/watch?v=…  또는 playlist?list=…', hint: '영상·재생목록 주소(또는 id)를 붙여 넣으면 그 항목을 바로 찾아요. 주소에 list= 가 있으면 재생목록이에요. 할당량 1.' },
+    handle: { placeholder: '예: @channelname 또는 https://www.youtube.com/@channelname', hint: '그 채널의 재생목록 또는 최근 올린 영상(퍼가기 되는 것만)을 보여 줘요. 할당량 2~3.' },
+  };
+  let ytMode = 'title';
+  function setYtMode(mode) {
+    ytMode = mode;
+    document.querySelectorAll('#ytModes button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    const f = $('#ytSearch');
+    f.q.placeholder = YT_MODES[mode].placeholder;
+    f.type.disabled = mode === 'url'; // 주소 검색은 주소가 종류를 정한다
+    $('#ytHint').textContent = YT_MODES[mode].hint;
+    f.q.focus();
+  }
+  document.querySelectorAll('#ytModes button').forEach((b) => b.addEventListener('click', () => setYtMode(b.dataset.mode)));
+  setYtMode('title');
 
   function ytCard(item) {
     const card = document.createElement('div');
@@ -516,15 +544,17 @@
   async function ytRunSearch(more) {
     const msg = $('#ytMsg');
     msg.textContent = '검색 중…'; msg.className = 'msg';
-    const p = new URLSearchParams({ q: ytQuery.q, type: ytQuery.type });
+    const p = new URLSearchParams({ mode: ytQuery.mode, q: ytQuery.q, type: ytQuery.type });
     if (more && ytQuery.pageToken) p.set('pageToken', ytQuery.pageToken);
     try {
-      const { items, nextPageToken } = await api('/youtube/search?' + p);
+      const { items, nextPageToken, channel } = await api('/youtube/search?' + p);
       if (!more) $('#ytResults').replaceChildren();
       items.forEach((i) => $('#ytResults').append(ytCard(i)));
       ytQuery.pageToken = nextPageToken;
       $('#ytMore').classList.toggle('hidden', !nextPageToken);
-      msg.textContent = items.length || more ? '' : '검색 결과가 없어요';
+      const who = channel ? `${channel.title} (${channel.handle}) 채널 · ` : '';
+      const none = ytQuery.mode === 'url' ? '찾지 못했어요 (없거나, 비공개이거나, 퍼가기가 막힌 항목이에요)' : '검색 결과가 없어요';
+      msg.textContent = items.length || more ? (more ? '' : who) : who + none;
     } catch (err) {
       msg.textContent = '✕ ' + err.message; msg.className = 'msg err';
     }
@@ -532,7 +562,7 @@
   $('#ytSearch').addEventListener('submit', (e) => {
     e.preventDefault();
     const f = e.target;
-    ytQuery = { q: f.q.value.trim(), type: f.type.value, pageToken: null };
+    ytQuery = { mode: ytMode, q: f.q.value.trim(), type: f.type.value, pageToken: null };
     if (ytQuery.q) ytRunSearch(false);
   });
   $('#ytMore').addEventListener('click', () => ytQuery && ytRunSearch(true));
@@ -944,7 +974,7 @@
 
   async function load() {
     const { settings, channels } = await api('/settings');
-    renderChannels(channels);
+    renderPrerollChannels(channels);
     fill($('#audioForm'), settings.audio_ads);
     fill($('#admobForm'), settings.admob_units);
     show('app');

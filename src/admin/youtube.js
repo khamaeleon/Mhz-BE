@@ -1,6 +1,7 @@
 // 어드민 '유튜브' 탭 API (adminRoutes 안에서 등록 — 로그인·Origin 검사 훅이 그대로 적용된다)
 //
-// GET    /admin/api/youtube/search?q=&type=playlist|video&pageToken=   유튜브 검색(등록 여부 표시)
+// GET    /admin/api/youtube/search?mode=title|url|handle&q=&type=playlist|video&pageToken=   유튜브 검색(등록 여부 표시)
+//        title: 제목 검색(100 유닛) · url: 영상·재생목록 주소나 id(1 유닛, type 무시) · handle: @핸들 채널의 재생목록/영상(2~3 유닛)
 // GET    /admin/api/youtube                                        등록한 목록
 // POST   /admin/api/youtube {kind, ytId, title?, channelTitle?, thumbnail?}   추가(퍼가기 가능한지 확인 후)
 // PUT    /admin/api/youtube/:id {is_active?, sort_order?}           앱 노출 켜기/끄기·순서
@@ -8,7 +9,17 @@
 //
 // query·apiKey·fetchFn 은 테스트에서 바꿔 넣을 수 있게 옵션으로 받는다.
 
-import { checkEmbeddable, KINDS, parseAddBody, searchYoutube } from '../music/youtube.js';
+import {
+  checkEmbeddable,
+  KINDS,
+  lookupYoutube,
+  parseAddBody,
+  parseHandle,
+  parseYoutubeUrl,
+  searchByHandle,
+  SEARCH_MODES,
+  searchYoutube,
+} from '../music/youtube.js';
 
 export default async function youtubeAdminRoutes(app, { query, apiKey = process.env.YOUTUBE_API_KEY ?? '', fetchFn = fetch }) {
   app.get('/admin/api/youtube/search', async (req, reply) => {
@@ -16,11 +27,27 @@ export default async function youtubeAdminRoutes(app, { query, apiKey = process.
     const q = String(req.query.q ?? '').trim().slice(0, 100);
     const type = String(req.query.type ?? 'playlist');
     const pageToken = String(req.query.pageToken ?? '').slice(0, 100) || undefined;
+    const mode = String(req.query.mode ?? 'title');
+    if (!SEARCH_MODES.includes(mode)) return reply.code(400).send({ error: '검색 방식이 올바르지 않아요' });
     if (!q) return reply.code(400).send({ error: '검색어를 넣어 주세요' });
     if (!KINDS.includes(type)) return reply.code(400).send({ error: '재생목록 또는 영상만 검색할 수 있어요' });
     let result;
     try {
-      result = await searchYoutube({ q, type, apiKey, pageToken, fetchFn });
+      if (mode === 'url') {
+        // @핸들 주소를 넣었으면 핸들 검색으로
+        const handle = /youtube\.com\/@/i.test(q) ? parseHandle(q) : null;
+        const target = handle ? null : parseYoutubeUrl(q);
+        if (handle) result = await searchByHandle({ handle, type, apiKey, pageToken, fetchFn });
+        else if (target) result = await lookupYoutube({ ...target, apiKey, fetchFn });
+        else return reply.code(400).send({ error: '유튜브 영상·재생목록 주소나 id 를 넣어 주세요' });
+      } else if (mode === 'handle') {
+        const handle = parseHandle(q);
+        if (!handle) return reply.code(400).send({ error: '핸들 형식이 아니에요 (예: @channelname)' });
+        result = await searchByHandle({ handle, type, apiKey, pageToken, fetchFn });
+        if (!result.channel) return reply.code(404).send({ error: `@${handle} 채널을 찾지 못했어요` });
+      } else {
+        result = await searchYoutube({ q, type, apiKey, pageToken, fetchFn });
+      }
     } catch (err) {
       req.log.warn({ err }, '유튜브 검색 실패');
       return reply.code(502).send({ error: `유튜브 검색 실패: ${err.message}` });
@@ -29,6 +56,7 @@ export default async function youtubeAdminRoutes(app, { query, apiKey = process.
     return {
       items: result.items.map((i) => ({ ...i, registered: registered.has(`${i.kind}:${i.ytId}`) })),
       nextPageToken: result.nextPageToken,
+      channel: result.channel ?? null,
     };
   });
 

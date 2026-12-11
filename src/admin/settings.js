@@ -14,12 +14,15 @@ export const DEFAULTS = {
     },
   },
   // AdMob 광고 단위 ID. 앱 ID 는 빌드에 들어가므로 여기서 바꿀 수 없다(app.json).
+  // enabled: false 면 앱이 그 영역의 광고 칸 자체를 빼고 광고를 요청하지 않는다.
   admob_units: {
     live_native: {
+      enabled: true,
       ios: 'ca-app-pub-9915958496688455/4704201060',
       android: 'ca-app-pub-9915958496688455/4704201060',
     },
     schedule_banner: {
+      enabled: true,
       ios: 'ca-app-pub-9915958496688455/1456125156',
       android: 'ca-app-pub-9915958496688455/1456125156',
     },
@@ -90,7 +93,10 @@ export function validate(key, body, { channelIds = [] } = {}) {
     for (const area of Object.keys(labels)) {
       const a = body[area];
       if (!isObj(a)) return { error: `${labels[area]} 값이 없어요` };
-      out[area] = {};
+      // 사용 여부: 예전 형식(값 없음)은 켜짐으로
+      const enabled = a.enabled === undefined ? true : a.enabled;
+      if (typeof enabled !== 'boolean') return { error: `${labels[area]} 사용 여부가 올바르지 않아요` };
+      out[area] = { enabled };
       for (const os of ['ios', 'android']) {
         const id = typeof a[os] === 'string' ? a[os].trim() : '';
         if (!AD_UNIT_RE.test(id))

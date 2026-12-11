@@ -5,7 +5,16 @@ import { test } from 'node:test';
 import Fastify from 'fastify';
 
 import youtubeAdminRoutes from '../src/admin/youtube.js';
-import { checkEmbeddable, embedPage, mapSearchItems, parseAddBody, searchYoutube } from '../src/music/youtube.js';
+import {
+  checkEmbeddable,
+  embedPage,
+  mapSearchItems,
+  parseAddBody,
+  parseHandle,
+  parseYoutubeUrl,
+  searchByHandle,
+  searchYoutube,
+} from '../src/music/youtube.js';
 
 const SEARCH_JSON = {
   nextPageToken: 'CBQQAA',
@@ -203,4 +212,90 @@ test('수정·삭제: 없는 id 는 404, 잘못된 값은 400', async () => {
   assert.equal((await app.inject({ method: 'DELETE', url: '/admin/api/youtube/3' })).statusCode, 200);
   assert.equal((await app.inject({ method: 'DELETE', url: '/admin/api/youtube/404' })).statusCode, 404);
   assert.equal((await app.inject({ method: 'DELETE', url: '/admin/api/youtube/abc' })).statusCode, 400);
+});
+
+test('핸들 해석: @name · name · 채널 주소, 주소가 아니거나 짧으면 null', () => {
+  assert.equal(parseHandle('@AIMusicLab'), 'AIMusicLab');
+  assert.equal(parseHandle('ai.music_lab-1'), 'ai.music_lab-1');
+  assert.equal(parseHandle('https://www.youtube.com/@AIMusicLab/playlists'), 'AIMusicLab');
+  assert.equal(parseHandle('@%ED%95%9C%EA%B8%80%EC%B1%84%EB%84%90'), '한글채널');
+  assert.equal(parseHandle('https://example.com/@x'), null);
+  assert.equal(parseHandle('@a'), null);
+  assert.equal(parseHandle('has space'), null);
+});
+
+test('주소 해석: 영상·쇼츠·youtu.be·뮤직·재생목록·맨 id, 믹스(RD)는 영상으로, 다른 사이트는 null', () => {
+  assert.deepEqual(parseYoutubeUrl('https://www.youtube.com/watch?v=JJx_WQXOeK0'), { kind: 'video', ytId: 'JJx_WQXOeK0' });
+  assert.deepEqual(parseYoutubeUrl('youtu.be/JJx_WQXOeK0?si=abc'), { kind: 'video', ytId: 'JJx_WQXOeK0' });
+  assert.deepEqual(parseYoutubeUrl('https://youtube.com/shorts/JJx_WQXOeK0'), { kind: 'video', ytId: 'JJx_WQXOeK0' });
+  assert.deepEqual(parseYoutubeUrl('https://music.youtube.com/watch?v=JJx_WQXOeK0&list=OLAK5uy_abcdefghijklmnop'), {
+    kind: 'playlist',
+    ytId: 'OLAK5uy_abcdefghijklmnop',
+  });
+  assert.deepEqual(parseYoutubeUrl('https://www.youtube.com/watch?v=JJx_WQXOeK0&list=RDJJx_WQXOeK0'), { kind: 'video', ytId: 'JJx_WQXOeK0' });
+  assert.deepEqual(parseYoutubeUrl('https://www.youtube.com/playlist?list=PLabc_123-xyz0'), { kind: 'playlist', ytId: 'PLabc_123-xyz0' });
+  assert.deepEqual(parseYoutubeUrl('JJx_WQXOeK0'), { kind: 'video', ytId: 'JJx_WQXOeK0' });
+  assert.equal(parseYoutubeUrl('https://vimeo.com/123'), null);
+  assert.equal(parseYoutubeUrl('AI 음악'), null);
+});
+
+function fakeGoogle(routes) {
+  const urls = [];
+  const fetchFn = async (url) => {
+    urls.push(String(url));
+    const path = new URL(url).pathname.split('/').pop();
+    return new Response(JSON.stringify(routes[path] ?? {}), { status: 200 });
+  };
+  return { fetchFn, urls };
+}
+
+const CHANNEL = { items: [{ id: 'UC123', snippet: { title: 'AI &amp; Lab', customUrl: '@ailab' }, contentDetails: { relatedPlaylists: { uploads: 'UU123' } } }] };
+
+test('핸들 검색 — 재생목록: forHandle 로 채널을 찾고 채널의 재생목록(곡 수 포함), search.list 는 안 씀', async () => {
+  const { fetchFn, urls } = fakeGoogle({
+    channels: CHANNEL,
+    playlists: {
+      nextPageToken: 'NEXT',
+      items: [{ id: 'PLaaa111bbb', snippet: { title: 'AI 발라드', channelTitle: 'AI Lab', thumbnails: { high: { url: 'https://i.ytimg.com/a.jpg' } } }, contentDetails: { itemCount: 12 } }],
+    },
+  });
+  const r = await searchByHandle({ handle: 'ailab', type: 'playlist', apiKey: 'K', fetchFn });
+  assert.deepEqual(r.channel, { id: 'UC123', title: 'AI & Lab', handle: '@ailab' });
+  assert.deepEqual(r.items.map((i) => [i.kind, i.ytId, i.itemCount]), [['playlist', 'PLaaa111bbb', 12]]);
+  assert.equal(r.nextPageToken, 'NEXT');
+  assert.match(urls[0], /forHandle=%40ailab/);
+  assert.match(urls[1], /channelId=UC123/);
+  assert.ok(!urls.some((u) => u.includes('/search?')));
+});
+
+test('핸들 검색 — 영상: 올린 영상 목록에서 퍼가기 되는 공개 영상만', async () => {
+  const { fetchFn, urls } = fakeGoogle({
+    channels: CHANNEL,
+    playlistItems: { items: [{ contentDetails: { videoId: 'aaaaaaaaaaa' } }, { contentDetails: { videoId: 'bbbbbbbbbbb' } }, { contentDetails: { videoId: 'ccccccccccc' } }] },
+    videos: {
+      items: [
+        { id: 'aaaaaaaaaaa', snippet: { title: 'A' }, status: { embeddable: true, privacyStatus: 'public' } },
+        { id: 'bbbbbbbbbbb', snippet: { title: 'B' }, status: { embeddable: false, privacyStatus: 'public' } },
+        { id: 'ccccccccccc', snippet: { title: 'C' }, status: { embeddable: true, privacyStatus: 'private' } },
+      ],
+    },
+  });
+  const r = await searchByHandle({ handle: 'ailab', type: 'video', apiKey: 'K', fetchFn });
+  assert.deepEqual(r.items.map((i) => i.ytId), ['aaaaaaaaaaa']);
+  assert.match(urls[1], /playlistId=UU123/);
+});
+
+test('검색 API: 방식별 동작 — 없는 핸들 404, 잘못된 주소 400, 주소는 바로 찾기', async () => {
+  const empty = fakeGoogle({ channels: { items: [] } });
+  let { app } = await appWith({ fetchFn: empty.fetchFn });
+  assert.equal((await app.inject({ url: '/admin/api/youtube/search?mode=handle&q=@nobody&type=playlist' })).statusCode, 404);
+  assert.equal((await app.inject({ url: '/admin/api/youtube/search?mode=handle&q=' + encodeURIComponent('a b') + '&type=playlist' })).statusCode, 400);
+  assert.equal((await app.inject({ url: '/admin/api/youtube/search?mode=url&q=hello&type=video' })).statusCode, 400);
+  assert.equal((await app.inject({ url: '/admin/api/youtube/search?mode=zzz&q=x&type=video' })).statusCode, 400);
+
+  const g = fakeGoogle({ videos: { items: [{ id: 'JJx_WQXOeK0', snippet: { title: 'T' }, status: { embeddable: true, privacyStatus: 'public' } }] } });
+  ({ app } = await appWith({ rows: [{ kind: 'video', yt_id: 'JJx_WQXOeK0' }], fetchFn: g.fetchFn }));
+  const res = await app.inject({ url: '/admin/api/youtube/search?mode=url&type=playlist&q=' + encodeURIComponent('https://youtu.be/JJx_WQXOeK0') });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.json().items.map((i) => [i.kind, i.ytId, i.registered]), [['video', 'JJx_WQXOeK0', true]]);
 });

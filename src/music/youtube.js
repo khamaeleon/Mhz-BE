@@ -114,6 +114,121 @@ export async function searchYoutube({ q, type, apiKey, pageToken, fetchFn = fetc
   return { items, nextPageToken: json.nextPageToken ?? null };
 }
 
+/* ---------- 핸들·주소로 찾기 (검색 100 유닛 대신 1~3 유닛) ---------- */
+
+export const SEARCH_MODES = ['title', 'url', 'handle'];
+
+const HANDLE_RE = /^[A-Za-z0-9._\-·ㄱ-ㆎ가-힣]{3,100}$/;
+
+/** '@name' · 'name' · 'youtube.com/@name/…' → 'name' (아니면 null) */
+export function parseHandle(input) {
+  let s = String(input ?? '').trim();
+  const m = s.match(/youtube\.com\/@([^/?#\s]+)/i);
+  if (m) s = m[1];
+  else if (/^https?:|\//i.test(s)) return null;
+  s = s.replace(/^@/, '');
+  try { s = decodeURIComponent(s); } catch { /* 그대로 */ }
+  return HANDLE_RE.test(s) ? s : null;
+}
+
+/**
+ * 유튜브 주소 또는 id → { kind, ytId } (아니면 null)
+ * watch?v= · youtu.be/ · shorts/ · embed/ · live/ · music.youtube.com · playlist?list= · 맨 id(영상 11자, 재생목록 PL…/OLAK5uy_…)
+ * 영상 주소에 list= 가 함께 있으면 재생목록으로 본다(자동 생성 믹스 RD… 는 퍼가기 대상이 아니라 영상으로).
+ */
+export function parseYoutubeUrl(input) {
+  const s = String(input ?? '').trim();
+  if (!s) return null;
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return { kind: 'video', ytId: s };
+  if (/^(PL|OLAK5uy_|UU|FL|LL|OL)[A-Za-z0-9_-]{10,62}$/.test(s)) return { kind: 'playlist', ytId: s };
+  let url;
+  try {
+    url = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.replace(/^(www|m|music)\./, '');
+  if (host !== 'youtube.com' && host !== 'youtu.be' && host !== 'youtube-nocookie.com') return null;
+  const list = url.searchParams.get('list');
+  if (list && YT_ID_RE.test(list) && !/^RD/.test(list)) return { kind: 'playlist', ytId: list };
+  let v = url.searchParams.get('v');
+  if (!v && host === 'youtu.be') v = url.pathname.slice(1).split('/')[0];
+  if (!v) v = url.pathname.match(/^\/(?:shorts|embed|live|v)\/([^/?#]+)/)?.[1];
+  return v && /^[A-Za-z0-9_-]{11}$/.test(v) ? { kind: 'video', ytId: v } : null;
+}
+
+const playlistItem = (p) => ({
+  kind: 'playlist',
+  ytId: p.id,
+  title: decodeEntities(p.snippet?.title),
+  channelTitle: decodeEntities(p.snippet?.channelTitle),
+  thumbnail: bestThumbnail(p.snippet?.thumbnails),
+  publishedAt: p.snippet?.publishedAt ?? null,
+  itemCount: p.contentDetails?.itemCount,
+});
+
+/** videos.list → 퍼가기 되는 공개 영상만 */
+async function embeddableVideos(ids, { apiKey, fetchFn }) {
+  if (!ids.length) return [];
+  const json = await getJson(
+    fetchFn,
+    `${API}/videos?${new URLSearchParams({ part: 'snippet,status', id: ids.join(','), maxResults: '50', key: apiKey })}`,
+  );
+  const byId = new Map((json.items ?? []).map((v) => [v.id, v]));
+  return ids
+    .map((id) => byId.get(id))
+    .filter((v) => v && v.status?.embeddable && v.status?.privacyStatus === 'public')
+    .map((v) => ({
+      kind: 'video',
+      ytId: v.id,
+      title: decodeEntities(v.snippet?.title),
+      channelTitle: decodeEntities(v.snippet?.channelTitle),
+      thumbnail: bestThumbnail(v.snippet?.thumbnails),
+      publishedAt: v.snippet?.publishedAt ?? null,
+    }));
+}
+
+/** 주소·id 하나로 찾기. 퍼가기가 막힌 영상·비공개 재생목록이면 빈 목록 */
+export async function lookupYoutube({ kind, ytId, apiKey, fetchFn = fetch }) {
+  if (kind === 'video') return { items: await embeddableVideos([ytId], { apiKey, fetchFn }), nextPageToken: null };
+  const json = await getJson(
+    fetchFn,
+    `${API}/playlists?${new URLSearchParams({ part: 'snippet,contentDetails,status', id: ytId, key: apiKey })}`,
+  );
+  const items = (json.items ?? []).filter((p) => p.status?.privacyStatus !== 'private').map(playlistItem);
+  return { items, nextPageToken: null };
+}
+
+/**
+ * 핸들(@name)의 채널 → 재생목록(type playlist) 또는 최근 올린 영상(type video, 퍼가기 되는 것만).
+ * channels.list forHandle 1 유닛 + playlists/playlistItems 1 유닛 (+ videos 1 유닛).
+ * 반환 { channel: { id, title, handle } | null, items, nextPageToken } — 없는 핸들이면 channel null.
+ */
+export async function searchByHandle({ handle, type, apiKey, pageToken, fetchFn = fetch }) {
+  const ch = await getJson(
+    fetchFn,
+    `${API}/channels?${new URLSearchParams({ part: 'snippet,contentDetails', forHandle: `@${handle}`, key: apiKey })}`,
+  );
+  const c = ch.items?.[0];
+  if (!c) return { channel: null, items: [], nextPageToken: null };
+  const channel = { id: c.id, title: decodeEntities(c.snippet?.title), handle: c.snippet?.customUrl ?? `@${handle}` };
+
+  if (type === 'playlist') {
+    const params = new URLSearchParams({ part: 'snippet,contentDetails', channelId: c.id, maxResults: '20', key: apiKey });
+    if (pageToken) params.set('pageToken', pageToken);
+    const json = await getJson(fetchFn, `${API}/playlists?${params}`);
+    return { channel, items: (json.items ?? []).map(playlistItem), nextPageToken: json.nextPageToken ?? null };
+  }
+
+  const uploads = c.contentDetails?.relatedPlaylists?.uploads;
+  if (!uploads) return { channel, items: [], nextPageToken: null };
+  const params = new URLSearchParams({ part: 'contentDetails', playlistId: uploads, maxResults: '20', key: apiKey });
+  if (pageToken) params.set('pageToken', pageToken);
+  const json = await getJson(fetchFn, `${API}/playlistItems?${params}`);
+  const ids = (json.items ?? []).map((i) => i.contentDetails?.videoId).filter((id) => YT_ID_RE.test(String(id ?? '')));
+  return { channel, items: await embeddableVideos(ids, { apiKey, fetchFn }), nextPageToken: json.nextPageToken ?? null };
+}
+
 const watchUrl = (kind, ytId) =>
   kind === 'playlist' ? `https://www.youtube.com/playlist?list=${ytId}` : `https://www.youtube.com/watch?v=${ytId}`;
 
