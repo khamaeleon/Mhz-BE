@@ -31,6 +31,7 @@ import { query } from '../db.js';
 import { appendChunk, CHUNK_MAX, currentApk, finishUpload, startUpload } from '../download/store.js';
 import { DEFAULTS, EDITABLE_KEYS, validate, withDefaults } from './settings.js';
 import musicAdminRoutes from './music.js';
+import noticeAdminRoutes from './notices.js';
 import youtubeAdminRoutes from './youtube.js';
 
 const PAGE = readFileSync(new URL('./page.html', import.meta.url), 'utf8');
@@ -214,6 +215,7 @@ export default async function adminRoutes(app, { getLiveRooms = async () => [] }
 
   /* ---------- 유튜브 (검색·등록) ---------- */
 
+  await app.register(noticeAdminRoutes, { query });
   await app.register(youtubeAdminRoutes, { query });
 
   /* ---------- 뮤직 채널 (인스테이션·인라이브 라이브 켜기/끄기) ---------- */

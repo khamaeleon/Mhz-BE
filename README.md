@@ -39,7 +39,8 @@ deploy/nginx-mhz.conf        # nginx 프록시 예시
 | `GET /songs?channel=&date=` | 선곡표 | 1분 |
 | `GET /search?q=` | 채널 + 프로그램 검색 | 없음 |
 | `GET /config` | 앱 설정 | 5분 |
-| `GET /notices`, `GET /faqs` | 공지사항, FAQ | 5분 |
+| `GET /notices` | 공지사항 (중요 우선·최신순) | 없음 |
+| `GET /faqs` | FAQ | 5분 |
 | `GET /artwork?src=` | 잠금화면·알림 플레이어용 정사각형 아트워크(프로그램 이미지만) | 1일 |
 | `GET /download` | 테스트용 Android APK 다운로드 페이지(QR 포함). 파일은 어드민 'APK 배포' 탭에서 올림 | 없음 |
 
@@ -132,3 +133,21 @@ npm run migrate && npm run dev
 - [x] KBS·MBC·SBS 편성표·선곡표 수집기 (`docs/data-sources.md`)
 - [ ] EBS FM 추가
 - [ ] ALB 규칙 설정 후 앱 실기기에서 편성·선곡 확인 (앱은 `https://mhz.api.adpilot.co.kr` 로 연결해 둠)
+
+## 공지사항 관리
+
+어드민 `/admin`의 **공지사항** 메뉴에서 제목·본문·중요 여부를 입력하고 게시합니다.
+수정·삭제도 같은 화면에서 할 수 있으며, 수정 시 최초 게시일을 유지합니다.
+저장한 공지는 공개 `GET /notices`에 반영되고, 앱에서 공지사항 화면을 다시 열면 갱신됩니다.
+기존 `notices` 테이블을 사용하므로 추가 마이그레이션은 없습니다.
+
+| API | 기능 |
+| --- | --- |
+| `GET /admin/api/notices` | 관리용 목록 |
+| `POST /admin/api/notices` | 작성 (201) |
+| `PUT /admin/api/notices/:id` | 수정 |
+| `DELETE /admin/api/notices/:id` | 삭제 |
+
+작성·수정 본문: `{ "title": "제목", "body": "본문", "is_pinned": false }`.
+제목은 1~200자, 본문은 1~20,000자이며 일반 텍스트로 처리합니다.
+모든 관리 API에는 기존 어드민 세션 인증과 쓰기 요청 Origin 검사가 적용됩니다.

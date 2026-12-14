@@ -186,6 +186,7 @@
     <button type="button" data-sub="music" aria-selected="false">뮤직 채널</button>
     <button type="button" data-sub="youtube" aria-selected="false">유튜브 채널</button>
   </nav>
+  <button type="button" data-tab="notices" aria-selected="false">공지사항</button>
   <button type="button" data-tab="apk" aria-selected="false">APK 배포</button>
   <button type="button" data-tab="guide" aria-selected="false">가이드</button>
   <nav class="hidden" id="guideNav" data-group="guide" aria-label="가이드">
@@ -323,6 +324,20 @@
       </section>
     </div>
 
+
+    <div data-panel="notices" class="hidden">
+      <section>
+        <h2 id="noticeHeading">공지사항 작성</h2>
+        <p class="desc">저장하면 앱 공지사항에 공개됩니다. 중요 공지는 목록 위에 표시하며, 수정 시 최초 게시일은 유지됩니다.</p>
+        <form id="noticeForm">
+          <label for="noticeTitle">제목</label><input id="noticeTitle" type="text" maxlength="200" required />
+          <label for="noticeBody">본문</label><textarea id="noticeBody" rows="12" maxlength="20000" required style="width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);color:var(--text);font:inherit;resize:vertical"></textarea>
+          <label class="toggle"><input id="noticePinned" type="checkbox" />중요 공지로 표시</label>
+          <div class="actions"><span id="noticeMsg" class="msg" role="status"></span><button type="button" id="noticeCancel">새 공지 작성</button><button class="primary" id="noticeSave">게시하기</button></div>
+        </form>
+      </section>
+      <section><h2>게시된 공지사항</h2><p class="desc">제목과 본문은 일반 텍스트로 표시됩니다. 삭제한 공지는 복구할 수 없습니다.</p><div id="noticeList"></div></section>
+    </div>
 
     <div data-panel="youtube" class="hidden">
       <section>
@@ -648,9 +663,74 @@
     if (name === 'youtube') loadYoutube();
     if (name === 'music') loadMusic();
     if (name === 'apk') loadApk();
+    if (name === 'notices') loadNotices();
     if (name === 'urls') loadChannelUrls();
   }
 
+
+  /* ---------- 공지사항 ---------- */
+  let editingNoticeId = null;
+  let noticeBusy = false;
+  function resetNotice() {
+    editingNoticeId = null;
+    $('#noticeForm').reset();
+    $('#noticeHeading').textContent = '공지사항 작성';
+    $('#noticeSave').textContent = '게시하기';
+  }
+  $('#noticeCancel').onclick = () => { if (!noticeBusy) { resetNotice(); $('#noticeMsg').textContent = ''; } };
+  async function loadNotices() {
+    const list = $('#noticeList');
+    list.textContent = '불러오는 중…';
+    try {
+      const { items } = await api('/notices');
+      list.replaceChildren();
+      if (!items.length) { list.textContent = '등록된 공지사항이 없어요.'; return; }
+      for (const item of items) {
+        const row = document.createElement('div');
+        row.style.cssText = 'padding:16px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere';
+        const title = document.createElement('strong');
+        title.textContent = (item.is_pinned ? '[중요] ' : '') + item.title;
+        const meta = document.createElement('p'); meta.className = 'hint';
+        meta.textContent = new Date(item.published_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' });
+        const body = document.createElement('p'); body.className = 'desc';
+        body.style.whiteSpace = 'pre-wrap'; body.textContent = item.body;
+        const actions = document.createElement('div'); actions.className = 'actions';
+        const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = '수정';
+        edit.onclick = () => {
+          if (noticeBusy) return;
+          editingNoticeId = item.id;
+          $('#noticeTitle').value = item.title; $('#noticeBody').value = item.body; $('#noticePinned').checked = item.is_pinned;
+          $('#noticeHeading').textContent = '공지사항 수정'; $('#noticeSave').textContent = '수정 저장'; $('#noticeMsg').textContent = '';
+          $('#noticeForm').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#noticeTitle').focus({ preventScroll: true });
+        };
+        const del = document.createElement('button'); del.type = 'button'; del.textContent = '삭제';
+        del.onclick = async () => {
+          if (noticeBusy || !confirm('이 공지사항을 삭제할까요? 삭제 후에는 복구할 수 없습니다.')) return;
+          noticeBusy = true; del.disabled = true;
+          try { await api('/notices/' + item.id, { method: 'DELETE' }); if (editingNoticeId === item.id) resetNotice(); await loadNotices(); }
+          catch (err) { alert(err.message); }
+          finally { noticeBusy = false; del.disabled = false; }
+        };
+        actions.append(edit, del); row.append(title, meta, body, actions); list.append(row);
+      }
+    } catch (err) {
+      list.textContent = err.message + ' ';
+      const retry = document.createElement('button'); retry.type = 'button'; retry.textContent = '다시 시도'; retry.onclick = loadNotices; list.append(retry);
+    }
+  }
+  $('#noticeForm').addEventListener('submit', async (event) => {
+    event.preventDefault(); if (noticeBusy) return;
+    noticeBusy = true; $('#noticeSave').disabled = true; $('#noticeCancel').disabled = true;
+    const msg = $('#noticeMsg'); msg.textContent = '저장 중…'; msg.className = 'msg';
+    try {
+      await api('/notices' + (editingNoticeId === null ? '' : '/' + editingNoticeId), {
+        method: editingNoticeId === null ? 'POST' : 'PUT',
+        body: { title: $('#noticeTitle').value, body: $('#noticeBody').value, is_pinned: $('#noticePinned').checked },
+      });
+      resetNotice(); msg.textContent = '저장했어요. 앱에서 공지사항을 다시 열면 반영됩니다.'; msg.className = 'msg ok'; await loadNotices();
+    } catch (err) { msg.textContent = err.message; msg.className = 'msg err'; }
+    finally { noticeBusy = false; $('#noticeSave').disabled = false; $('#noticeCancel').disabled = false; }
+  });
 
   /* ---------- 유튜브 (검색 → 추가 → 앱 노출 관리) ---------- */
   const YT_KIND = { playlist: '재생목록', video: '영상' };
@@ -1147,7 +1227,7 @@
     show('app');
     let tab = 'ads';
     try { tab = localStorage.getItem('mhz-admin-tab') || 'ads'; } catch {}
-    selectTab(['channels', 'music', 'youtube', 'apk', 'urls', 'guide-music', 'guide-youtube'].includes(tab) ? tab : 'ads');
+    selectTab(['notices', 'channels', 'music', 'youtube', 'apk', 'urls', 'guide-music', 'guide-youtube'].includes(tab) ? tab : 'ads');
   }
 
   function bindSave(form, key) {

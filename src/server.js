@@ -199,8 +199,9 @@ app.get('/config', async (_req, reply) => {
 });
 
 app.get('/notices', async (_req, reply) => {
-  const rows = await query('select * from notices order by is_pinned desc, published_at desc');
-  return cached(reply, 300, rows);
+  const rows = await query('select id, title, body, is_pinned, published_at from notices order by is_pinned desc, published_at desc, id desc');
+  reply.header('cache-control', 'no-store');
+  return rows;
 });
 
 app.get('/faqs', async (_req, reply) => {
