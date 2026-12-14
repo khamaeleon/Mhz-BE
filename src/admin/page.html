@@ -12,7 +12,7 @@
 <style>
   :root {
     --bg: #0e0e12; --surface: #1a1a21; --surface2: #23232c; --border: #2f2f3a;
-    --text: #f2f2f5; --sub: #9a9aa8; --primary: #ff4d6d; --ok: #3ddc97; --err: #ff6b6b;
+    --text: #f2f2f5; --sub: #9a9aa8; --primary: #4a5cff; --ok: #3ddc97; --err: #ff6b6b;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -726,23 +726,26 @@
           catch (err) { alert(err.message); }
           finally { noticeBusy = false; del.disabled = false; }
         };
-        const toggle = document.createElement('button'); toggle.type = 'button';
-        toggle.setAttribute('role', 'switch'); toggle.setAttribute('aria-checked', String(item.is_published));
-        toggle.setAttribute('aria-label', item.title + ' 게시 여부');
-        toggle.textContent = item.is_published ? '게시 ON' : '게시 OFF';
-        toggle.style.color = item.is_published ? 'var(--ok)' : 'var(--sub)';
-        toggle.onclick = async () => {
-          if (noticeBusy) return;
-          noticeBusy = true; toggle.disabled = true;
+        const publicationLabel = document.createElement('span'); publicationLabel.className = 'hint';
+        publicationLabel.textContent = item.is_published ? '게시 ON' : '게시 OFF';
+        const toggle = document.createElement('label'); toggle.className = 'switch';
+        const input = document.createElement('input'); input.type = 'checkbox'; input.checked = item.is_published;
+        input.setAttribute('role', 'switch'); input.setAttribute('aria-label', item.title + ' 게시 여부');
+        toggle.append(input, document.createElement('span'));
+        input.addEventListener('change', async () => {
+          if (noticeBusy) { input.checked = item.is_published; return; }
+          const want = input.checked;
+          noticeBusy = true; input.disabled = true;
           try {
-            await api('/notices/' + item.id + '/publication', { method: 'PATCH', body: { is_published: !item.is_published } });
-            $('#noticeStatus').textContent = item.is_published ? '게시를 껐어요. 앱 목록에서 숨겨집니다.' : '게시를 켰어요. 앱 목록에 표시됩니다.';
-            await loadNotices();
-          } catch (err) { alert(err.message); }
-          finally { noticeBusy = false; toggle.disabled = false; }
-        };
+            await api('/notices/' + item.id + '/publication', { method: 'PATCH', body: { is_published: want } });
+            item.is_published = want;
+            publicationLabel.textContent = want ? '게시 ON' : '게시 OFF';
+            $('#noticeStatus').textContent = want ? '게시를 켰어요. 앱 목록에 표시됩니다.' : '게시를 껐어요. 앱 목록에서 숨겨집니다.';
+          } catch (err) { input.checked = !want; alert(err.message); }
+          finally { noticeBusy = false; input.disabled = false; }
+        });
         actions.style.flexWrap = 'wrap';
-        actions.append(toggle, edit, del); row.append(title, meta, body, actions); list.append(row);
+        actions.append(publicationLabel, toggle, edit, del); row.append(title, meta, body, actions); list.append(row);
       }
     } catch (err) {
       list.textContent = err.message + ' ';
