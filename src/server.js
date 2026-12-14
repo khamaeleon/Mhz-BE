@@ -16,6 +16,7 @@
 // GET /music/settings               어드민에서 숨긴 인스테이션 채널 id 목록 (앱이 뮤직 목록에서 뺀다)
 // GET /music/youtube                 어드민에서 고른 유튜브 재생목록·영상 (src/music/youtube.js)
 // GET /music/youtube/embed/:kind/:id 앱 WebView 용 유튜브 공식 퍼가기 플레이어 페이지 (등록·노출 중인 것만)
+// GET /stream/mbc/:channel          웹(브라우저)용 MBC 스트림 주소 (MBC 조회 API 가 CORS 를 막아서, src/stream.js)
 
 import Fastify from 'fastify';
 
@@ -26,6 +27,7 @@ import { pool, query, queryOne } from './db.js';
 import { filterHiddenLive } from './music/channels.js';
 import { createLiveCache, fetchLiveRooms } from './music/inlive.js';
 import { embedPage, KINDS, YT_ID_RE } from './music/youtube.js';
+import streamRoutes from './stream.js';
 
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' } });
 
@@ -61,6 +63,14 @@ const LATEST_SONG = `
    where channel_id = c.id and played_at > now() - interval '3 hours'
    order by played_at desc
    limit 1`;
+
+// 웹 버전이 브라우저에서 공개 API 를 읽을 수 있게 CORS 허용(쿠키 없는 읽기 전용이라 * 로 충분).
+// 어드민·다운로드는 제외 — 어드민은 따로 Origin 을 검사한다.
+app.addHook('onRequest', async (req, reply) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return;
+  if (req.url.startsWith('/admin') || req.url.startsWith('/download')) return;
+  reply.header('access-control-allow-origin', '*');
+});
 
 app.get('/health', async () => {
   await query('select 1');
@@ -243,6 +253,7 @@ app.get('/music/youtube/embed/:kind/:id', async (req, reply) => {
 await app.register(adminRoutes, { getLiveRooms: () => inliveLive.get() });
 await app.register(downloadRoutes);
 await app.register(artworkRoutes);
+await app.register(streamRoutes);
 
 app.setErrorHandler((err, req, reply) => {
   req.log.error(err);
