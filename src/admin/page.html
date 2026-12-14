@@ -4,6 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, nofollow" />
+<!-- 왼쪽 모바일 미리보기에 띄울 웹 앱 주소(서버가 WEB_APP_URL 로 채움, src/admin/preview.js) -->
+<meta name="mhz-web-app" content="__WEB_APP_ORIGIN__" />
 <title>메가헤르츠 어드민</title>
 <link rel="icon" type="image/png" href="/admin/favicon.png" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -122,6 +124,26 @@
   .badge { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; margin-left: 8px; vertical-align: middle; }
   .badge.warn { background: rgba(255, 196, 0, .15); color: #ffc400; }
   .badge.ok { background: rgba(61, 220, 151, .15); color: var(--ok); }
+
+  /* ---------- 왼쪽 모바일 미리보기 (로그인 후 모든 탭) ---------- */
+  #preview { position: fixed; top: 63px; left: 0; bottom: 0; width: 420px; padding: 16px 20px; border-right: 1px solid var(--border); background: var(--bg); display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 5; }
+  body.with-preview main { max-width: calc(760px + 420px); padding-left: calc(420px + 16px); }
+  #preview .bar { width: 100%; max-width: 380px; display: flex; align-items: center; gap: 8px; }
+  #preview .bar strong { font-size: 14px; flex: 1; }
+  #preview .bar small { color: var(--sub); font-weight: 400; margin-left: 6px; }
+  #preview .bar a, #preview .bar button { font-size: 12px; padding: 5px 10px; }
+  #preview .bar a { color: var(--text); border: 1px solid var(--border); border-radius: 8px; text-decoration: none; }
+  #preview .phone { width: min(380px, calc((100vh - 63px - 90px) * 390 / 844)); aspect-ratio: 390 / 844; border: 10px solid #000; border-radius: 44px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px var(--border), 0 20px 50px rgba(0, 0, 0, .5); }
+  #preview iframe { width: 100%; height: 100%; border: 0; display: block; background: #0e0e12; }
+  #preview .toggle { display: none; }
+  /* 좁은 창: 위쪽에 두고 접을 수 있게(처음엔 접힘) */
+  @media (max-width: 1100px) {
+    #preview { position: static; width: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+    body.with-preview main { padding-left: 16px; max-width: 760px; }
+    #preview .toggle { display: inline-block; }
+    #preview .phone { width: min(360px, 90vw); }
+    #preview.collapsed .phone { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -129,6 +151,16 @@
   <h1><img class="brand" src="/admin/logo.png" alt="MHz" /> 메가헤르츠 어드민</h1>
   <button id="logout" class="hidden">로그아웃</button>
 </header>
+
+<aside id="preview" class="hidden collapsed" aria-label="앱 미리보기">
+  <div class="bar">
+    <strong>앱 미리보기<small>저장하면 새로 불러와요</small></strong>
+    <button type="button" class="toggle" id="previewToggle">펼치기</button>
+    <button type="button" id="previewReload">새로고침</button>
+    <a id="previewOpen" target="_blank" rel="noopener">새 창</a>
+  </div>
+  <div class="phone"><iframe id="previewFrame" title="앱 미리보기" referrerpolicy="no-referrer"></iframe></div>
+</aside>
 
 <main>
   <section id="login" class="hidden">
@@ -398,13 +430,57 @@
     const data = await res.json().catch(() => ({}));
     if (res.status === 401 && path !== '/login') { show('login'); throw new Error(data.error || '로그인이 필요해요'); }
     if (!res.ok) throw new Error(data.error || `오류 (HTTP ${res.status})`);
+    // 저장(쓰기)이 성공하면 미리보기를 새로 불러온다. 로그인·APK 올리기는 앱 화면과 상관없어 제외
+    if (opts.method && opts.method !== 'GET' && !/^\/(login|logout|apk)/.test(path)) schedulePreviewReload();
     return data;
   }
+
+  /* ---------- 왼쪽 모바일 미리보기 (웹 앱을 iframe 으로, 저장한 뒤 모습만) ---------- */
+  const WEB_APP = document.querySelector('meta[name="mhz-web-app"]').content;
+  // 채널 관리 하위 탭 → 앱 LIVE 대카테고리 (MHz-FE src/previewParams.ts)
+  const PREVIEW_GROUP = { channels: 'radio', music: 'music', youtube: 'ai' };
+  let previewGroup = null;
+  let previewLoaded = false;
+  let previewTimer = null;
+
+  function previewUrl() {
+    return WEB_APP + '/?preview=1' + (previewGroup ? '&group=' + previewGroup : '') + '&t=' + Date.now();
+  }
+  function loadPreview() {
+    previewLoaded = true;
+    $('#previewFrame').src = previewUrl();
+  }
+  // 연속으로 저장해도(채널 스위치 여러 번) 마지막 저장 0.8초 뒤 한 번만
+  function schedulePreviewReload() {
+    if (!previewLoaded) return;
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(loadPreview, 800);
+  }
+  function setPreviewGroup(panel) {
+    const g = PREVIEW_GROUP[panel];
+    if (!g || g === previewGroup) return;
+    previewGroup = g;
+    // 새로고침 없이 앱 화면만 바꾼다(앱은 어드민 주소에서 온 메시지만 받는다)
+    if (previewLoaded) $('#previewFrame').contentWindow?.postMessage({ type: 'mhz-preview', group: g }, WEB_APP);
+  }
+  function showPreview(on) {
+    $('#preview').classList.toggle('hidden', !on);
+    document.body.classList.toggle('with-preview', on);
+    if (on && !previewLoaded) setTimeout(loadPreview, 0); // 저장해 둔 탭(selectTab)의 대카테고리를 반영한 뒤
+    if (!on && previewLoaded) { previewLoaded = false; clearTimeout(previewTimer); $('#previewFrame').src = 'about:blank'; }
+  }
+  $('#previewOpen').href = WEB_APP;
+  $('#previewReload').addEventListener('click', loadPreview);
+  $('#previewToggle').addEventListener('click', () => {
+    const collapsed = $('#preview').classList.toggle('collapsed');
+    $('#previewToggle').textContent = collapsed ? '펼치기' : '접기';
+  });
 
   function show(view) {
     $('#login').classList.toggle('hidden', view !== 'login');
     $('#app').classList.toggle('hidden', view !== 'app');
     $('#logout').classList.toggle('hidden', view !== 'app');
+    showPreview(view === 'app');
     if (view === 'login') $('#password').focus();
   }
 
@@ -477,6 +553,7 @@
     document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== panel));
     try { localStorage.setItem('mhz-admin-tab', panel); } catch {}
     name = panel;
+    setPreviewGroup(name);
     if (name === 'channels') loadChannels();
     if (name === 'youtube') loadYoutube();
     if (name === 'music') loadMusic();

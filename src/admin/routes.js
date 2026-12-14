@@ -15,6 +15,7 @@
 // PUT  /admin/api/channels/:id {is_active}   채널 켜기/끄기 — 끄면 GET /channels·검색·수집에서 빠지고 앱 목록에서 숨는다
 // /admin/api/youtube...               유튜브 검색·등록·노출 관리 (src/admin/youtube.js)
 // /admin/api/music-channels...        인스테이션·인라이브 라이브 켜기/끄기 (src/admin/music.js)
+// 왼쪽 모바일 미리보기: WEB_APP_URL(기본 https://mhz.adpilot.co.kr)의 웹 앱을 iframe 으로 (src/admin/preview.js)
 //
 // 로그인: .env 의 ADMIN_PASSWORD 하나. 없으면 어드민 전체를 닫는다(404).
 // 세션 쿠키는 HttpOnly·SameSite=Strict·Path=/admin, https 로 들어오면 Secure. 비밀번호를 바꾸면 기존 세션은 모두 무효.
@@ -22,6 +23,8 @@
 
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+
+import { adminCsp, webAppOrigin } from './preview.js';
 import { readFile } from 'node:fs/promises';
 
 import { query } from '../db.js';
@@ -108,12 +111,14 @@ export default async function adminRoutes(app, { getLiveRooms = async () => [] }
 
   /* ---------- 페이지 ---------- */
 
+  // 미리보기로 띄울 웹 앱 주소(origin 만 — 따옴표 등이 들어갈 수 없다)를 페이지의 meta 에 넣는다
+  const webOrigin = webAppOrigin(process.env.WEB_APP_URL);
+  const page = PAGE.replace('__WEB_APP_ORIGIN__', webOrigin);
+  const csp = adminCsp(webOrigin);
+
   app.get('/admin', async (_req, reply) => {
-    reply.header(
-      'content-security-policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-    );
-    return reply.type('text/html; charset=utf-8').send(PAGE);
+    reply.header('content-security-policy', csp);
+    return reply.type('text/html; charset=utf-8').send(page);
   });
   app.get('/admin/', async (_req, reply) => reply.redirect('/admin'));
   app.get('/admin/logo.png', async (_req, reply) => reply.type('image/png').send(LOGO));
