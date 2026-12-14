@@ -136,10 +136,11 @@ npm run migrate && npm run dev
 
 ## 공지사항 관리
 
-어드민 `/admin`의 **공지사항** 메뉴에서 제목·본문·중요 여부를 입력하고 게시합니다.
+어드민 `/admin`의 **공지사항** 메뉴에서 **작성** 버튼을 누르면 팝업이 열립니다. 제목·본문·중요 여부를 입력하고 **게시하기**를 누릅니다.
+각 공지의 **게시 ON/OFF**로 앱 노출을 변경합니다. OFF 상태에서도 내용은 보관되며 어드민에서 수정할 수 있습니다.
 수정·삭제도 같은 화면에서 할 수 있으며, 수정 시 최초 게시일을 유지합니다.
 저장한 공지는 공개 `GET /notices`에 반영되고, 앱에서 공지사항 화면을 다시 열면 갱신됩니다.
-기존 `notices` 테이블을 사용하므로 추가 마이그레이션은 없습니다.
+배포 전 `npm run migrate`로 `009_notice_publication.sql`을 적용해야 합니다. 기존 공지의 게시 상태는 ON으로 유지됩니다.
 
 | API | 기능 |
 | --- | --- |
@@ -147,6 +148,7 @@ npm run migrate && npm run dev
 | `POST /admin/api/notices` | 작성 (201) |
 | `PUT /admin/api/notices/:id` | 수정 |
 | `DELETE /admin/api/notices/:id` | 삭제 |
+| `PATCH /admin/api/notices/:id/publication` | 게시 ON/OFF (`{ "is_published": true }`) |
 
 작성·수정 본문: `{ "title": "제목", "body": "본문", "is_pinned": false }`.
 제목은 1~200자, 본문은 1~20,000자이며 일반 텍스트로 처리합니다.

@@ -28,6 +28,7 @@ import { filterHiddenLive } from './music/channels.js';
 import { createLiveCache, fetchLiveRooms } from './music/inlive.js';
 import { embedPage, KINDS, YT_ID_RE } from './music/youtube.js';
 import streamRoutes from './stream.js';
+import noticeRoutes from './notices.js';
 
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' } });
 
@@ -198,11 +199,7 @@ app.get('/config', async (_req, reply) => {
   return cached(reply, 300, Object.fromEntries(rows.map((r) => [r.key, r.value])));
 });
 
-app.get('/notices', async (_req, reply) => {
-  const rows = await query('select id, title, body, is_pinned, published_at from notices order by is_pinned desc, published_at desc, id desc');
-  reply.header('cache-control', 'no-store');
-  return rows;
-});
+await app.register(noticeRoutes, { query });
 
 app.get('/faqs', async (_req, reply) => {
   const rows = await query('select * from faqs order by sort_order');

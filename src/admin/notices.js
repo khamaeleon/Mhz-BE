@@ -1,6 +1,6 @@
 // adminRoutes 안에서 등록하여 기존 세션 인증·Origin 검사를 적용한다.
 export default async function noticeAdminRoutes(app, { query }) {
-  const fields = 'id, title, body, is_pinned, published_at';
+  const fields = 'id, title, body, is_pinned, is_published, published_at';
   const validId = (id) => /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id));
   const parse = (body) => {
     const title = typeof body?.title === 'string' ? body.title.trim() : '';
@@ -22,6 +22,12 @@ export default async function noticeAdminRoutes(app, { query }) {
     const { error, values } = parse(req.body);
     if (error) return reply.code(400).send({ error });
     const [item] = await query(`update notices set title = $1, body = $2, is_pinned = $3 where id = $4 returning ${fields}`, [...values, req.params.id]);
+    return item ?? reply.code(404).send({ error: '없는 공지사항이에요' });
+  });
+  app.patch('/admin/api/notices/:id/publication', async (req, reply) => {
+    if (!validId(req.params.id)) return reply.code(400).send({ error: '잘못된 공지사항 id' });
+    if (typeof req.body?.is_published !== 'boolean') return reply.code(400).send({ error: '게시 여부가 올바르지 않아요' });
+    const [item] = await query(`update notices set is_published = $1 where id = $2 returning ${fields}`, [req.body.is_published, req.params.id]);
     return item ?? reply.code(404).send({ error: '없는 공지사항이에요' });
   });
   app.delete('/admin/api/notices/:id', async (req, reply) => {
