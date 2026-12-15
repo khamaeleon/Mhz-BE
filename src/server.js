@@ -29,6 +29,7 @@ import { createLiveCache, fetchLiveRooms } from './music/inlive.js';
 import { embedPage, KINDS, YT_ID_RE } from './music/youtube.js';
 import streamRoutes from './stream.js';
 import noticeRoutes from './notices.js';
+import { readChannelOrder, sortByChannelOrder } from './channel-order.js';
 
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' } });
 
@@ -215,16 +216,18 @@ const hiddenIds = async (kind) =>
 app.get('/music/inlive/live', async (req, reply) => {
   try {
     const rooms = await inliveLive.get();
-    return cached(reply, 60, { rooms: filterHiddenLive(rooms, await hiddenIds('live')) });
+    const order = await readChannelOrder(query, 'music');
+    return cached(reply, 60, { rooms: sortByChannelOrder(filterHiddenLive(rooms, await hiddenIds('live')), order, (r) => `inlive-live-${r.id}`) });
   } catch (err) {
     req.log.warn({ err }, 'inlive 라이브 목록을 받지 못했어요');
     return reply.code(502).send({ error: '인라이브 방송 목록을 받지 못했어요' });
   }
 });
 
-app.get('/music/settings', async (_req, reply) =>
-  cached(reply, 60, { hidden_instation: [...(await hiddenIds('instation'))] }),
-);
+app.get('/music/settings', async (_req, reply) => {
+  const [hidden, music, asmr] = await Promise.all([hiddenIds('instation'), readChannelOrder(query, 'music'), readChannelOrder(query, 'asmr')]);
+  return cached(reply, 60, { hidden_instation: [...hidden], order_music: music, order_asmr: asmr });
+});
 
 app.get('/music/youtube', async (_req, reply) => {
   const rows = await query(

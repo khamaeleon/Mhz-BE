@@ -40,7 +40,6 @@ on conflict (id) do update set
   colors = excluded.colors,
   resolver_type = excluded.resolver_type,
   resolver_params = excluded.resolver_params,
-  sort_order = excluded.sort_order,
   updated_at = now();
 
 insert into public.app_config (key, value) values

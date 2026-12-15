@@ -179,3 +179,20 @@ npm run migrate && npm run dev
 
 ASMR 분리 배포 전 `npm run migrate`로 `010_asmr_audio_ads.sql`을 적용하세요.
 기존 뮤직 설정의 사용 여부·기본 지면·광고 간격과 ASMR 채널별 지면을 ASMR 설정으로 복사합니다. 이미 ASMR 설정이 있으면 덮어쓰지 않습니다.
+
+## 채널 관리와 드래그 정렬
+
+채널 관리의 **라디오 / 뮤직 / ASMR / 유튜브** 목록은 썸네일·이름·설명·노출 스위치가 있는 같은 가로형 배치입니다.
+ASMR 5채널은 뮤직 목록에서 제외되어 ASMR 메뉴에서 관리합니다.
+왼쪽 손잡이를 마우스나 터치로 드래그하면 바로 저장합니다. 손잡이에 포커스를 두고 위/아래 방향키로도 이동할 수 있습니다.
+필터로 일부만 보고 정렬하면 숨겨진 채널 위치를 유지하며, 저장 실패 시 서버 순서를 다시 불러옵니다.
+
+- `GET /admin/api/channel-order/:group`: 저장된 순서 (`radio`, `music`, `asmr`, `youtube`).
+- `PUT /admin/api/channel-order/:group`: `{ "ids": ["채널ID", "..."] }`. 라디오·유튜브는 전체 목록을 한 SQL로 갱신합니다.
+- 뮤직·ASMR은 기존 `app_config`의 `channel_order_music`, `channel_order_asmr`에 별도로 저장합니다. 추가 스키마 변경은 없습니다.
+- 뮤직 라이브 ID는 `inlive-live-<방송국ID>`, 유튜브 순서 API ID는 `music_youtube.id`의 문자열입니다.
+- 앱의 라디오 목록은 `/channels` 순서, 인스테이션·ASMR은 `/music/settings`의 `order_music`·`order_asmr`, 라이브는 서버 정렬을 사용합니다.
+- 앱의 인스테이션·라이브 섹션과 장르 분류는 유지되며 각 섹션 안에서 설정한 순서로 표시합니다. 새 채널은 기존 순서 뒤에 붙습니다.
+- 라디오 seed 재실행은 관리자 노출 여부와 정렬을 덮어쓰지 않습니다.
+
+서버·앱 업데이트 후 적용되며 목록 캐시와 조회 주기에 따라 반영까지 1~2분 정도 걸릴 수 있습니다.

@@ -32,6 +32,7 @@ import { appendChunk, CHUNK_MAX, currentApk, finishUpload, startUpload } from '.
 import { DEFAULTS, EDITABLE_KEYS, validate, withDefaults } from './settings.js';
 import musicAdminRoutes from './music.js';
 import adChannelRoutes from './ad-channels.js';
+import channelOrderRoutes from './channel-order.js';
 import noticeAdminRoutes from './notices.js';
 import youtubeAdminRoutes from './youtube.js';
 
@@ -216,6 +217,7 @@ export default async function adminRoutes(app, { getLiveRooms = async () => [] }
 
   /* ---------- 유튜브 (검색·등록) ---------- */
 
+  await app.register(channelOrderRoutes, { query });
   await app.register(adChannelRoutes, { query, getLiveRooms });
   await app.register(noticeAdminRoutes, { query });
   await app.register(youtubeAdminRoutes, { query });

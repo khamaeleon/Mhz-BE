@@ -78,6 +78,17 @@
   .ch .test:empty { display: none; }
   @media (max-width: 560px) { .ch { grid-template-columns: 1fr auto; } .ch .name { grid-column: 1 / 3; } .ch .test { grid-column: 1 / 3; } }
   .chlist .item { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-top: 1px solid var(--border); }
+  .chlist .item .name { min-width: 0; overflow-wrap: anywhere; }
+  .chlist .item .name small { margin-top: 5px; }
+  .chlist .item .ytthumb, .chlist .item .chart { width: 76px; height: 48px; flex: 0 0 76px; border-radius: 7px; overflow: hidden; object-fit: cover; }
+  .chlist .item .chart img { width: 100%; height: 100%; object-fit: cover; }
+  .chlist .item .chart .sn { font-size: 12px; }
+  .chlist .item .chart .live { display: none; }
+  .drag-handle { background: none; color: var(--sub); padding: 10px 4px; min-width: 28px; cursor: grab; touch-action: none; user-select: none; font-size: 22px; line-height: 24px; }
+  .drag-handle:active { cursor: grabbing; }
+  .chlist .item.dragging { background: var(--surface2); outline: 1px solid var(--primary); border-radius: 8px; opacity: .8; }
+  .sort-status { color: var(--sub); font-size: 12px; min-height: 20px; }
+  @media (max-width: 560px) { .chlist .item { gap: 7px; } .chlist .item .ytthumb, .chlist .item .chart { width: 52px; height: 38px; flex-basis: 52px; } .chlist .item .name { font-size: 13px; } .chlist .item .del { padding: 8px; font-size: 12px; } }
   .chlist .item:first-child { border-top: 0; }
   .urldoc h3 { font-size: 15px; margin: 22px 0 8px; }
   .urldoc h3:first-child { margin-top: 0; }
@@ -196,6 +207,7 @@
   <nav class="hidden" id="manageNav" data-group="manage" aria-label="채널 관리">
     <button type="button" data-sub="channels" aria-selected="true">라디오 채널</button>
     <button type="button" data-sub="music" aria-selected="false">뮤직 채널</button>
+    <button type="button" data-sub="asmr" aria-selected="false">ASMR 채널</button>
     <button type="button" data-sub="youtube" aria-selected="false">유튜브 채널</button>
   </nav>
   <button type="button" data-tab="notices" aria-selected="false">공지사항</button>
@@ -380,33 +392,42 @@
       </section>
       <section>
         <h2>앱에 나오는 목록</h2>
-        <p class="desc">스위치를 끄면 앱에서 숨어요. ↑↓ 로 순서를 바꿔요(위가 먼저).</p>
+        <p class="desc">스위치를 끄면 앱에서 숨어요. 왼쪽 손잡이를 드래그하면 순서가 바로 저장돼요(위가 먼저).</p>
         <div class="chlist" id="ytList"></div>
+      </section>
+    </div>
+
+    <div data-panel="asmr" class="hidden">
+      <section>
+        <h2>ASMR 채널</h2>
+        <p class="desc">ASMR 5채널의 앱 노출과 순서를 관리합니다. 왼쪽 손잡이를 드래그하면 바로 저장돼요.</p>
+        <p class="msg err" id="asmrError"></p>
+        <div class="chlist" id="asmrList"></div>
       </section>
     </div>
 
     <div data-panel="music" class="hidden">
       <section>
         <h2>뮤직 채널 (인라이브)</h2>
-        <p class="desc">앱 뮤직에 나오는 인라이브 인스테이션(24시간 채널)과 회원 라이브 방송이에요. 스위치를 끄면 앱에서 숨고 1~2분 안에 반영돼요. 라이브 방송은 <b>방송국 단위</b>로 숨겨서, 방송이 끝났다가 다시 시작해도 계속 숨겨져요. 라이브 목록은 지금 방송 중인 곳만 보여요(1분마다 갱신).</p>
+        <p class="desc">음악 인스테이션과 라이브 방송입니다. ASMR은 별도 메뉴에서 관리해요. 왼쪽 손잡이를 드래그해 순서를 바꿀 수 있어요. 스위치를 끄면 앱에서 숨고 1~2분 안에 반영돼요. 라이브 방송은 <b>방송국 단위</b>로 숨겨서, 방송이 끝났다가 다시 시작해도 계속 숨겨져요. 라이브 목록은 지금 방송 중인 곳만 보여요(1분마다 갱신).</p>
         <div class="chbar">
           <span id="muSummary"></span>
           <div class="chips" id="muFilter"></div>
         </div>
         <p class="msg err" id="muError"></p>
-        <div class="ytgrid" id="muList"></div>
+        <div class="chlist" id="muList"></div>
       </section>
     </div>
 
     <div data-panel="channels" class="hidden">
       <section>
         <h2>라디오 채널</h2>
-        <p class="desc">스위치를 끄면 앱의 채널 목록·검색·편성 탭에서 숨고, 서버의 편성·선곡 수집도 멈춰요. 바꾸면 바로 저장되고 앱에는 1~2분 안에 반영돼요(이미 듣고 있던 사람은 계속 들어요). 카드 이미지는 지금 방송 중인 프로그램이에요.</p>
+        <p class="desc">스위치를 끄면 앱의 채널 목록·검색·편성 탭에서 숨고, 서버의 편성·선곡 수집도 멈춰요. 바꾸면 바로 저장되고 앱에는 1~2분 안에 반영돼요(이미 듣고 있던 사람은 계속 들어요). 이미지는 지금 방송 중인 프로그램이에요. 왼쪽 손잡이를 드래그해 순서를 바꿀 수 있어요.</p>
         <div class="chbar">
           <span id="chSummary"></span>
           <div class="chips" id="chFilter"></div>
         </div>
-        <div class="ytgrid" id="chList"></div>
+        <div class="chlist" id="chList"></div>
       </section>
     </div>
 
@@ -565,7 +586,7 @@
   /* ---------- 왼쪽 모바일 미리보기 (웹 앱을 iframe 으로, 저장한 뒤 모습만) ---------- */
   const WEB_APP = document.querySelector('meta[name="mhz-web-app"]').content;
   // 채널 관리 하위 탭 → 앱 LIVE 대카테고리 (MHz-FE src/previewParams.ts)
-  const PREVIEW_GROUP = { channels: 'radio', music: 'music', youtube: 'ai' };
+  const PREVIEW_GROUP = { channels: 'radio', music: 'music', asmr: 'asmr', youtube: 'ai' };
   let previewGroup = null;
   let previewLoaded = false;
 
@@ -765,7 +786,7 @@
 
   /* ---------- 탭 ---------- */
   // 하위 메뉴가 있는 위 탭: 채널 관리(라디오·뮤직·유튜브 채널), 가이드(라디오·뮤직·유튜브 채널 가이드)
-  const SUB_GROUPS = { ads: ['ads-radio', 'ads-music', 'ads-asmr', 'ads-youtube'], manage: ['channels', 'music', 'youtube'], guide: ['urls', 'guide-music', 'guide-youtube'] };
+  const SUB_GROUPS = { ads: ['ads-radio', 'ads-music', 'ads-asmr', 'ads-youtube'], manage: ['channels', 'music', 'asmr', 'youtube'], guide: ['urls', 'guide-music', 'guide-youtube'] };
   const currentSub = { ads: 'ads-radio', manage: 'channels', guide: 'urls' };
 
   /** name: 위 탭 이름(ads·manage·apk·guide) 또는 하위 화면 이름(channels·music·youtube·urls·guide-music·guide-youtube) */
@@ -788,7 +809,8 @@
     if (name === 'ads-youtube') loadAdChannels('youtube');
     if (name === 'channels') loadChannels();
     if (name === 'youtube') loadYoutube();
-    if (name === 'music') loadMusic();
+    if (name === 'music') loadMusic('music');
+    if (name === 'asmr') loadMusic('asmr');
     if (name === 'apk') loadApk();
     if (name === 'notices') loadNotices();
     if (name === 'urls') loadChannelUrls();
@@ -964,50 +986,125 @@
   });
   $('#ytMore').addEventListener('click', () => ytQuery && ytRunSearch(true));
 
+  const sortingGroups = new Set();
+  function sortedItems(items, ids, getId = (item) => item.id) {
+    const rank = new Map(ids.map((id, i) => [id, i]));
+    return [...items].sort((a, b) => (rank.get(getId(a)) ?? Infinity) - (rank.get(getId(b)) ?? Infinity));
+  }
+  function channelListRow({ id, title, subtitle, art, active, toggle, url }) {
+    const row = document.createElement('div'); row.className = 'item' + (active ? '' : ' off'); row.dataset.channelId = id;
+    const name = document.createElement('div'); name.className = 'name';
+    const label = document.createElement(url ? 'a' : 'span'); label.textContent = title;
+    if (url) { label.href = url; label.target = '_blank'; label.rel = 'noopener'; label.style.color = 'inherit'; }
+    const sub = document.createElement('small'); sub.textContent = subtitle; name.append(label, sub);
+    const sw = document.createElement('label'); sw.className = 'switch';
+    const input = document.createElement('input'); input.type = 'checkbox'; input.checked = active; input.setAttribute('aria-label', title + ' 앱에 표시');
+    sw.append(input, document.createElement('span'));
+    input.onchange = async () => {
+      const want = input.checked; input.disabled = true;
+      try { await toggle(want); row.classList.toggle('off', !want); }
+      catch (err) { input.checked = !want; alert(err.message); }
+      finally { input.disabled = false; }
+    };
+    row.append(art, name, sw); return row;
+  }
+  function enableChannelDrag(box, group, allIds, reload) {
+    let status = box.nextElementSibling;
+    if (!status?.classList.contains('sort-status')) { status = document.createElement('p'); status.className = 'sort-status'; status.setAttribute('role', 'status'); box.after(status); }
+    const rowIds = () => [...box.children].map((row) => row.dataset.channelId);
+    const commit = async (before) => {
+      const after = rowIds();
+      if (before.join('|') === after.join('|')) return;
+      const visible = new Set(after); let index = 0;
+      const ids = allIds.map((id) => visible.has(id) ? after[index++] : id);
+      sortingGroups.add(group); box.inert = true; status.textContent = '순서를 저장하고 있어요…';
+      try {
+        await api('/channel-order/' + group, { method: 'PUT', body: { ids } });
+        status.textContent = '순서를 저장했어요. 앱에 반영되기까지 최대 2분 정도 걸릴 수 있어요.';
+      } catch (err) { status.textContent = err.message; }
+      finally {
+        sortingGroups.delete(group); box.inert = false;
+        try { await reload(); } catch (err) { status.textContent = err.message; }
+      }
+    };
+    for (const row of box.children) {
+      const handle = document.createElement('button'); handle.type = 'button'; handle.className = 'drag-handle'; handle.textContent = '⠿';
+      handle.setAttribute('aria-label', row.querySelector('.name')?.textContent + ' 순서 이동');
+      handle.title = '드래그로 순서 변경 · 키보드 위/아래 화살표'; row.prepend(handle);
+      let drag = null, scrollFrame = null;
+      const moveAt = (x, y) => {
+        const target = document.elementFromPoint(x, y)?.closest('[data-channel-id]');
+        if (target && target !== row && target.parentElement === box) {
+          const rect = target.getBoundingClientRect(); box.insertBefore(row, y < rect.top + rect.height / 2 ? target : target.nextSibling);
+        }
+      };
+      const autoScroll = () => {
+        if (!drag) return;
+        if (drag.y < 110) window.scrollBy(0, -14);
+        else if (drag.y > window.innerHeight - 70) window.scrollBy(0, 14);
+        moveAt(drag.x, drag.y); scrollFrame = requestAnimationFrame(autoScroll);
+      };
+      handle.onpointerdown = (event) => {
+        if (event.button !== 0 || sortingGroups.has(group)) return;
+        event.preventDefault(); handle.focus();
+        drag = { ids: rowIds(), x: event.clientX, y: event.clientY, pointerId: event.pointerId };
+        box.setPointerCapture(event.pointerId);
+        row.classList.add('dragging');
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onCancel);
+        window.addEventListener('blur', onCancel);
+        scrollFrame = requestAnimationFrame(autoScroll);
+      };
+      const onMove = (event) => { if (drag) { drag.x = event.clientX; drag.y = event.clientY; moveAt(drag.x, drag.y); } };
+      const onUp = () => finish(false);
+      const onCancel = () => finish(true);
+      const finish = (cancelled) => {
+        if (!drag) return;
+        const before = drag.ids, pointerId = drag.pointerId; drag = null;
+        if (box.hasPointerCapture(pointerId)) box.releasePointerCapture(pointerId);
+        cancelAnimationFrame(scrollFrame); row.classList.remove('dragging');
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
+        window.removeEventListener('blur', onCancel);
+        if (cancelled) { const rows = new Map([...box.children].map((r) => [r.dataset.channelId, r])); before.forEach((id) => box.append(rows.get(id))); }
+        else void commit(before);
+      };
+
+      handle.onkeydown = (event) => {
+        if (event.key === 'Escape') { finish(true); return; }
+        if (!['ArrowUp', 'ArrowDown'].includes(event.key) || sortingGroups.has(group)) return;
+        event.preventDefault(); const before = rowIds();
+        const target = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+        if (target) { box.insertBefore(row, event.key === 'ArrowUp' ? target : target.nextSibling); void commit(before); }
+      };
+    }
+  }
+
+  let ytItems = [];
   async function loadYoutubeList() {
     const box = $('#ytList');
-    let items;
-    try {
-      ({ items } = await api('/youtube'));
-    } catch (err) {
-      box.textContent = '✕ ' + err.message;
-      return;
-    }
+    try { ({ items: ytItems } = await api('/youtube')); }
+    catch (err) { box.textContent = '✕ ' + err.message; return; }
     box.replaceChildren();
-    if (!items.length) { box.textContent = '아직 추가한 항목이 없어요. 위에서 검색해 추가해 주세요.'; return; }
-    items.forEach((it, idx) => {
-      const item = document.createElement('div');
-      item.className = 'item' + (it.is_active ? '' : ' off');
+    if (!ytItems.length) { box.textContent = '아직 추가한 항목이 없어요. 위에서 검색해 추가해 주세요.'; return; }
+    for (const it of ytItems) {
       const img = document.createElement('img'); img.className = 'ytthumb'; img.alt = ''; if (it.thumbnail_url) img.src = it.thumbnail_url;
-      const name = document.createElement('div'); name.className = 'name';
-      const a = document.createElement('a'); a.href = ytWatch({ kind: it.kind, ytId: it.yt_id }); a.target = '_blank'; a.rel = 'noopener'; a.textContent = it.title; a.style.color = 'inherit';
-      const sub = document.createElement('small'); sub.textContent = [it.channel_title, YT_KIND[it.kind]].filter(Boolean).join(' · ');
-      name.append(a, sub);
-      const ord = document.createElement('div'); ord.className = 'ord';
-      const swap = async (other) => {
-        if (!other) return;
-        await api('/youtube/' + it.id, { method: 'PUT', body: { sort_order: other.sort_order } });
-        await api('/youtube/' + other.id, { method: 'PUT', body: { sort_order: it.sort_order === other.sort_order ? it.sort_order + 1 : it.sort_order } });
-        loadYoutubeList();
-      };
-      const up = document.createElement('button'); up.type = 'button'; up.textContent = '↑'; up.disabled = idx === 0; up.addEventListener('click', () => swap(items[idx - 1]).catch((e) => alert(e.message)));
-      const down = document.createElement('button'); down.type = 'button'; down.textContent = '↓'; down.disabled = idx === items.length - 1; down.addEventListener('click', () => swap(items[idx + 1]).catch((e) => alert(e.message)));
-      ord.append(up, down);
-      const sw = document.createElement('label'); sw.className = 'switch';
-      const input = document.createElement('input'); input.type = 'checkbox'; input.checked = it.is_active; input.setAttribute('aria-label', `${it.title} 앱에 표시`);
-      sw.append(input, document.createElement('span'));
-      input.addEventListener('change', async () => {
-        try { await api('/youtube/' + it.id, { method: 'PUT', body: { is_active: input.checked } }); item.classList.toggle('off', !input.checked); }
-        catch (err) { input.checked = !input.checked; alert(err.message); }
+      const item = channelListRow({ id: String(it.id), title: it.title, subtitle: [it.channel_title, YT_KIND[it.kind]].filter(Boolean).join(' · '), art: img, active: it.is_active,
+        url: ytWatch({ kind: it.kind, ytId: it.yt_id }),
+        toggle: async (want) => { await api('/youtube/' + it.id, { method: 'PUT', body: { is_active: want } }); it.is_active = want; },
       });
       const del = document.createElement('button'); del.type = 'button'; del.className = 'del'; del.textContent = '삭제';
-      del.addEventListener('click', async () => {
+      del.onclick = async () => {
         if (!confirm(`'${it.title}' 을(를) 목록에서 지울까요?`)) return;
-        try { await api('/youtube/' + it.id, { method: 'DELETE' }); loadYoutubeList(); } catch (err) { alert(err.message); }
-      });
-      item.append(img, name, ord, sw, del);
-      box.append(item);
-    });
+        del.disabled = true;
+        try { await api('/youtube/' + it.id, { method: 'DELETE' }); await loadYoutubeList(); }
+        catch (err) { alert(err.message); del.disabled = false; }
+      };
+      item.append(del); box.append(item);
+    }
+    enableChannelDrag(box, 'youtube', ytItems.map((it) => String(it.id)), () => loadYoutubeList());
   }
   function loadYoutube() { loadYoutubeList(); }
 
@@ -1016,10 +1113,12 @@
   const MU_CATEGORY = { pop: '팝·가요', instrumental: '연주·집중', asmr: 'ASMR' };
   const MU_GROUPS = [['all', '전체'], ['instation', '인스테이션'], ['live', '라이브'], ['off', '꺼진 채널']];
   let muFilter = 'all';
+  let muGroup = 'music';
+  const muOrders = { music: [], asmr: [] };
   let muData = { instation: [], live: [], hiddenOffline: [] };
 
   /** 카드에 쓸 항목: { kind, id, name, sub, image, badge, is_active } */
-  function muItems() {
+  function muItems(group = muGroup) {
     const inst = muData.instation.map((c) => ({
       kind: 'instation', id: c.id, name: c.name, sub: `인스테이션 · ${MU_CATEGORY[c.category] ?? c.category}`,
       image: c.cover, badge: '24시간', is_active: c.is_active, art: c.shortName, src: c,
@@ -1032,11 +1131,12 @@
       kind: 'live', id: r.id, name: r.station, sub: '지금 방송 안 함 · 숨김 유지 중',
       image: r.image, badge: '방송 안 함', is_active: false, art: r.station, src: r,
     }));
-    return [...inst, ...live, ...offline];
+    const items = group === 'asmr' ? inst.filter((i) => i.src.category === 'asmr') : [...inst.filter((i) => i.src.category !== 'asmr'), ...live, ...offline];
+    return sortedItems(items, muOrders[group], (i) => i.kind === 'live' ? 'inlive-live-' + i.id : i.id);
   }
 
   function muSummarize() {
-    const items = muItems();
+    const items = muItems('music');
     const on = (k) => items.filter((i) => i.kind === k && i.is_active).length;
     const all = (k) => items.filter((i) => i.kind === k).length;
     $('#muSummary').textContent = `인스테이션 ${on('instation')} / ${all('instation')} · 라이브 방송 중 ${muData.live.filter((r) => r.is_active).length} / ${muData.live.length}`;
@@ -1070,64 +1170,35 @@
     return art;
   }
 
-  function renderMusic() {
-    const box = $('#muList');
-    box.replaceChildren();
-    const list = muItems().filter((i) =>
-      muFilter === 'off' ? !i.is_active : muFilter === 'all' ? true : i.kind === muFilter,
-    );
-    if (!list.length) { box.textContent = muFilter === 'off' ? '꺼진 채널이 없어요' : '채널이 없어요'; return; }
+  function renderMusic(group = muGroup) {
+    const box = $(group === 'asmr' ? '#asmrList' : '#muList'); box.replaceChildren();
+    const all = muItems(group);
+    const list = all.filter((i) => group === 'asmr' || (muFilter === 'off' ? !i.is_active : muFilter === 'all' ? true : i.kind === muFilter));
+    if (!list.length) { box.textContent = '채널이 없어요'; return; }
+    const itemId = (item) => item.kind === 'live' ? 'inlive-live-' + item.id : item.id;
     for (const item of list) {
-      const card = document.createElement('div');
-      card.className = 'ytcard' + (item.is_active ? '' : ' off');
-      const body = document.createElement('div'); body.className = 'body';
-      const t = document.createElement('div'); t.className = 't'; t.textContent = item.name;
-      const sub = document.createElement('div'); sub.className = 'c'; sub.textContent = item.sub; sub.title = item.id;
-      const row = document.createElement('div'); row.className = 'row';
-      const msg = document.createElement('span'); msg.className = 'msg'; msg.textContent = item.is_active ? '앱에 표시' : '숨김';
-      const sw = document.createElement('label'); sw.className = 'switch';
-      const input = document.createElement('input');
-      input.type = 'checkbox'; input.checked = item.is_active; input.setAttribute('aria-label', `${item.name} 앱에 표시`);
-      sw.append(input, document.createElement('span'));
-      input.addEventListener('change', async () => {
-        const want = input.checked;
-        input.disabled = true;
-        try {
+      box.append(channelListRow({ id: itemId(item), title: item.name, subtitle: item.sub, art: muArt(item), active: item.is_active,
+        toggle: async (want) => {
           await api(`/music-channels/${item.kind}/${encodeURIComponent(item.id)}`, { method: 'PUT', body: { is_active: want } });
-          item.src.is_active = want; // 원본에도 반영(요약·'꺼진 채널' 칩이 맞게)
-          item.is_active = want;
-          card.classList.toggle('off', !want);
-          msg.textContent = want ? '켰어요' : '껐어요'; msg.className = 'msg ok';
-        } catch (err) {
-          input.checked = !want;
-          msg.textContent = err.message; msg.className = 'msg err';
-        } finally {
-          input.disabled = false;
-          muSummarize();
-        }
-      });
-      row.append(msg, sw);
-      body.append(t, sub, row);
-      card.append(muArt(item), body);
-      box.append(card);
+          item.src.is_active = want; muSummarize();
+        },
+      }));
     }
+    enableChannelDrag(box, group, all.map(itemId), async () => {
+      const { ids } = await api('/channel-order/' + group); muOrders[group] = ids; renderMusic(group);
+    });
   }
 
-  async function loadMusic() {
-    const box = $('#muList');
-    box.textContent = '불러오는 중…';
-    $('#muError').textContent = '';
+  async function loadMusic(group = 'music') {
+    muGroup = group;
+    const box = $(group === 'asmr' ? '#asmrList' : '#muList'); box.textContent = '불러오는 중…';
+    const error = $(group === 'asmr' ? '#asmrError' : '#muError'); error.textContent = '';
     try {
-      const data = await api('/music-channels');
-      muData = data;
-      if (data.liveError) $('#muError').textContent = '✕ ' + data.liveError + ' (인스테이션은 바꿀 수 있어요)';
-    } catch (err) {
-      box.textContent = '✕ ' + err.message;
-      return;
-    }
-    renderMuFilter();
-    renderMusic();
-    muSummarize();
+      const [data, order] = await Promise.all([api('/music-channels'), api('/channel-order/' + group)]);
+      muData = data; muOrders[group] = order.ids;
+      if (group === 'music' && data.liveError) error.textContent = data.liveError;
+    } catch (err) { box.textContent = '✕ ' + err.message; return; }
+    renderMuFilter(); renderMusic(group); muSummarize();
   }
 
   /* ---------- 채널 URL 문서 ---------- */
@@ -1241,47 +1312,16 @@
   }
 
   function renderChannels() {
-    const box = $('#chList');
-    box.replaceChildren();
+    const box = $('#chList'); box.replaceChildren();
     const group = CH_GROUPS.find(([id]) => id === chFilter)?.[2];
-    const list = chData.filter((c) => (group === 'off' ? !c.is_active : !group || group.includes(c.broadcaster)));
-    if (!list.length) { box.textContent = chFilter === 'off' ? '꺼진 채널이 없어요' : '채널이 없어요'; return; }
+    const list = chData.filter((c) => group === 'off' ? !c.is_active : !group || group.includes(c.broadcaster));
+    if (!list.length) { box.textContent = '채널이 없어요'; return; }
     for (const c of list) {
-      const card = document.createElement('div');
-      card.className = 'ytcard' + (c.is_active ? '' : ' off');
-      const body = document.createElement('div'); body.className = 'body';
-      const t = document.createElement('div'); t.className = 't'; t.textContent = c.name;
-      const sub = document.createElement('div'); sub.className = 'c';
-      sub.textContent = c.now?.title ? `지금: ${c.now.title}` : c.id;
-      sub.title = c.id;
-      const row = document.createElement('div'); row.className = 'row';
-      const msg = document.createElement('span'); msg.className = 'msg';
-      msg.textContent = c.is_active ? '앱에 표시' : '숨김';
-      const sw = document.createElement('label'); sw.className = 'switch';
-      const input = document.createElement('input');
-      input.type = 'checkbox'; input.checked = c.is_active; input.setAttribute('aria-label', `${c.name} 사용`);
-      sw.append(input, document.createElement('span'));
-      input.addEventListener('change', async () => {
-        const want = input.checked;
-        input.disabled = true;
-        try {
-          await api('/channels/' + encodeURIComponent(c.id), { method: 'PUT', body: { is_active: want } });
-          c.is_active = want;
-          card.classList.toggle('off', !want);
-          msg.textContent = want ? '켰어요' : '껐어요'; msg.className = 'msg ok';
-        } catch (err) {
-          input.checked = !want;
-          msg.textContent = err.message; msg.className = 'msg err';
-        } finally {
-          input.disabled = false;
-          summarize();
-        }
-      });
-      row.append(msg, sw);
-      body.append(t, sub, row);
-      card.append(channelArt(c), body);
-      box.append(card);
+      box.append(channelListRow({ id: c.id, title: c.name, subtitle: c.now?.title ? '지금: ' + c.now.title : c.id, art: channelArt(c), active: c.is_active,
+        toggle: async (want) => { await api('/channels/' + encodeURIComponent(c.id), { method: 'PUT', body: { is_active: want } }); c.is_active = want; summarize(); },
+      }));
     }
+    enableChannelDrag(box, 'radio', chData.map((c) => c.id), loadChannels);
   }
 
   async function loadChannels() {
@@ -1383,7 +1423,7 @@
     show('app');
     let tab = 'ads';
     try { tab = localStorage.getItem('mhz-admin-tab') || 'ads'; } catch {}
-    selectTab(['ads-radio', 'ads-music', 'ads-asmr', 'ads-youtube', 'notices', 'channels', 'music', 'youtube', 'apk', 'urls', 'guide-music', 'guide-youtube'].includes(tab) ? tab : 'ads');
+    selectTab(['ads-radio', 'ads-music', 'ads-asmr', 'ads-youtube', 'notices', 'channels', 'music', 'asmr', 'youtube', 'apk', 'urls', 'guide-music', 'guide-youtube'].includes(tab) ? tab : 'ads');
   }
 
   function bindSave(form, key) {
