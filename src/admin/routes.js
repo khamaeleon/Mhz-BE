@@ -24,7 +24,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { adminCsp, webAppOrigin } from './preview.js';
+import { adminCsp, hubOrigins, webAppOrigin } from './preview.js';
 import { readFile } from 'node:fs/promises';
 
 import { query } from '../db.js';
@@ -95,9 +95,10 @@ export default async function adminRoutes(app, { getLiveRooms = async () => [] }
 
   /* ---------- 공통 헤더 ---------- */
 
-  app.addHook('onSend', async (_req, reply) => {
+  app.addHook('onSend', async (req, reply) => {
     reply.header('cache-control', 'no-store');
-    reply.header('x-frame-options', 'DENY');
+    // 어드민 페이지는 CSP frame-ancestors 로 허브만 허용한다(x-frame-options 는 특정 주소 허용이 안 돼서 뺀다)
+    if (req.url.split('?')[0] !== '/admin') reply.header('x-frame-options', 'DENY');
     reply.header('x-content-type-options', 'nosniff');
     reply.header('referrer-policy', 'no-referrer');
   });
@@ -117,7 +118,7 @@ export default async function adminRoutes(app, { getLiveRooms = async () => [] }
   // 미리보기로 띄울 웹 앱 주소(origin 만 — 따옴표 등이 들어갈 수 없다)를 페이지의 meta 에 넣는다
   const webOrigin = webAppOrigin(process.env.WEB_APP_URL);
   const page = PAGE.replace('__WEB_APP_ORIGIN__', webOrigin);
-  const csp = adminCsp(webOrigin);
+  const csp = adminCsp(webOrigin, hubOrigins(process.env.ADMIN_HUB_ORIGINS));
 
   app.get('/admin', async (_req, reply) => {
     reply.header('content-security-policy', csp);
