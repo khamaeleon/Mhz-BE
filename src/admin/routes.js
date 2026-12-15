@@ -31,6 +31,7 @@ import { query } from '../db.js';
 import { appendChunk, CHUNK_MAX, currentApk, finishUpload, startUpload } from '../download/store.js';
 import { DEFAULTS, EDITABLE_KEYS, validate, withDefaults } from './settings.js';
 import musicAdminRoutes from './music.js';
+import adChannelRoutes from './ad-channels.js';
 import noticeAdminRoutes from './notices.js';
 import youtubeAdminRoutes from './youtube.js';
 
@@ -165,7 +166,7 @@ export default async function adminRoutes(app, { getLiveRooms = async () => [] }
     const channels = await listChannels();
     const stored = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     const out = {};
-    for (const key of EDITABLE_KEYS) out[key] = withDefaults(key, stored[key]);
+    for (const key of EDITABLE_KEYS) out[key] = withDefaults(key, stored[key] ?? (key === 'asmr_audio_ads' ? stored.music_audio_ads : undefined));
     return { settings: out, defaults: DEFAULTS, saved: Object.keys(stored), channels };
   });
 
@@ -215,6 +216,7 @@ export default async function adminRoutes(app, { getLiveRooms = async () => [] }
 
   /* ---------- 유튜브 (검색·등록) ---------- */
 
+  await app.register(adChannelRoutes, { query, getLiveRooms });
   await app.register(noticeAdminRoutes, { query });
   await app.register(youtubeAdminRoutes, { query });
 

@@ -186,6 +186,12 @@
 <aside id="sidebar" class="hidden" aria-label="메뉴">
   <div class="label">메뉴</div>
   <button type="button" data-tab="ads" aria-selected="true">광고 설정</button>
+  <nav data-group="ads" class="hidden" aria-label="광고 설정 하위 메뉴">
+    <button type="button" data-sub="ads-radio">라디오 · 공통 광고</button>
+    <button type="button" data-sub="ads-music">뮤직 광고</button>
+    <button type="button" data-sub="ads-asmr">ASMR 광고</button>
+    <button type="button" data-sub="ads-youtube">유튜브뮤직 광고</button>
+  </nav>
   <button type="button" data-tab="manage" aria-selected="false">채널 관리</button>
   <nav class="hidden" id="manageNav" data-group="manage" aria-label="채널 관리">
     <button type="button" data-sub="channels" aria-selected="true">라디오 채널</button>
@@ -404,7 +410,76 @@
       </section>
     </div>
 
-    <div data-panel="ads">
+    <div data-panel="ads-music" class="hidden">
+      <section>
+        <h2>뮤직 프리롤 광고</h2>
+        <p class="desc">채널 재생 전에 오디오 광고를 재생합니다. 저장한 설정은 앱 재실행 시 반영돼요(서버 캐시 최대 5분).</p>
+        <form id="musicAudioForm">
+          <fieldset>
+            <legend>채널 재생 전 광고</legend>
+            <label class="toggle"><input type="checkbox" name="preroll.enabled" />사용</label>
+            <label for="musicPrerollId">기본 지면 ID</label>
+            <div class="row"><input type="text" id="musicPrerollId" name="preroll.media_script_no" spellcheck="false" /><button type="button" data-test="musicPrerollId">응답 확인</button><button type="button" data-apply-group="music">전체 적용</button></div>
+            <div class="test" data-result="musicPrerollId"></div>
+            <p class="hint">채널별 지면을 비우면 기본 지면을 사용해요. 다른 탭의 광고 설정과는 별도로 저장됩니다.</p>
+            <label for="musicInterval">채널 간 횟수 제한 (초)</label>
+            <input type="number" id="musicInterval" name="preroll.min_interval_sec" min="0" max="86400" step="1" />
+            <p class="hint">어느 탭에서든 직전 프리롤이 끝난 뒤 이 시간이 지나야 이 탭에서 다시 광고를 재생해요. 0이면 채널을 고를 때마다 요청해요. 실패한 광고는 횟수에 포함하지 않아요.</p>
+            <label>채널별 지면 ID</label><p id="musicAdWarning" class="hint" role="status"></p>
+            <div class="channels" id="musicPrerollChannels"></div>
+            <button type="button" data-retry-ad="music">채널 목록 불러오기</button>
+          </fieldset>
+          <div class="actions"><span class="msg" data-msg></span><button class="primary" disabled>저장</button></div>
+        </form>
+      </section>
+    </div>
+    <div data-panel="ads-asmr" class="hidden">
+      <section>
+        <h2>ASMR 프리롤 광고</h2>
+        <p class="desc">채널 재생 전에 오디오 광고를 재생합니다. 저장한 설정은 앱 재실행 시 반영돼요(서버 캐시 최대 5분).</p>
+        <form id="asmrAudioForm">
+          <fieldset>
+            <legend>채널 재생 전 광고</legend>
+            <label class="toggle"><input type="checkbox" name="preroll.enabled" />사용</label>
+            <label for="asmrPrerollId">기본 지면 ID</label>
+            <div class="row"><input type="text" id="asmrPrerollId" name="preroll.media_script_no" spellcheck="false" /><button type="button" data-test="asmrPrerollId">응답 확인</button><button type="button" data-apply-group="asmr">전체 적용</button></div>
+            <div class="test" data-result="asmrPrerollId"></div>
+            <p class="hint">채널별 지면을 비우면 기본 지면을 사용해요. 다른 탭의 광고 설정과는 별도로 저장됩니다.</p>
+            <label for="asmrInterval">채널 간 횟수 제한 (초)</label>
+            <input type="number" id="asmrInterval" name="preroll.min_interval_sec" min="0" max="86400" step="1" />
+            <p class="hint">어느 탭에서든 직전 프리롤이 끝난 뒤 이 시간이 지나야 이 탭에서 다시 광고를 재생해요. 0이면 채널을 고를 때마다 요청해요. 실패한 광고는 횟수에 포함하지 않아요.</p>
+            <label>채널별 지면 ID</label><p id="asmrAdWarning" class="hint" role="status"></p>
+            <div class="channels" id="asmrPrerollChannels"></div>
+            <button type="button" data-retry-ad="asmr">채널 목록 불러오기</button>
+          </fieldset>
+          <div class="actions"><span class="msg" data-msg></span><button class="primary" disabled>저장</button></div>
+        </form>
+      </section>
+    </div>
+    <div data-panel="ads-youtube" class="hidden">
+      <section>
+        <h2>유튜브뮤직 프리롤 광고</h2>
+        <p class="desc">채널 재생 전에 오디오 광고를 재생합니다. 저장한 설정은 앱 재실행 시 반영돼요(서버 캐시 최대 5분).</p>
+        <form id="youtubeAudioForm">
+          <fieldset>
+            <legend>채널 재생 전 광고</legend>
+            <label class="toggle"><input type="checkbox" name="preroll.enabled" />사용</label>
+            <label for="youtubePrerollId">기본 지면 ID</label>
+            <div class="row"><input type="text" id="youtubePrerollId" name="preroll.media_script_no" spellcheck="false" /><button type="button" data-test="youtubePrerollId">응답 확인</button><button type="button" data-apply-group="youtube">전체 적용</button></div>
+            <div class="test" data-result="youtubePrerollId"></div>
+            <p class="hint">채널별 지면을 비우면 기본 지면을 사용해요. 다른 탭의 광고 설정과는 별도로 저장됩니다.</p>
+            <label for="youtubeInterval">채널 간 횟수 제한 (초)</label>
+            <input type="number" id="youtubeInterval" name="preroll.min_interval_sec" min="0" max="86400" step="1" />
+            <p class="hint">어느 탭에서든 직전 프리롤이 끝난 뒤 이 시간이 지나야 이 탭에서 다시 광고를 재생해요. 0이면 채널을 고를 때마다 요청해요. 실패한 광고는 횟수에 포함하지 않아요.</p>
+            <label>채널별 지면 ID</label><p id="youtubeAdWarning" class="hint" role="status"></p>
+            <div class="channels" id="youtubePrerollChannels"></div>
+            <button type="button" data-retry-ad="youtube">채널 목록 불러오기</button>
+          </fieldset>
+          <div class="actions"><span class="msg" data-msg></span><button class="primary" disabled>저장</button></div>
+        </form>
+      </section>
+    </div>
+    <div data-panel="ads-radio">
     <section>
       <h2>오디오 광고 (oaple)</h2>
       <p class="desc">지면 ID(mediaScriptNo)는 oaple 광고 요청 주소의 <code>mediaScriptNo=</code> 값이에요. 저장하면 앱을 다시 실행할 때부터 반영돼요(서버 캐시 최대 5분).</p>
@@ -625,11 +700,11 @@
   }
 
   /* 채널별 프리롤 지면 입력칸 (이름 preroll.channels.<채널 id>) */
-  function renderPrerollChannels(channels) {
-    const box = $('#prerollChannels');
+  function renderPrerollChannels(channels, group = 'radio') {
+    const box = $(group === 'radio' ? '#prerollChannels' : '#' + group + 'PrerollChannels');
     box.replaceChildren();
     for (const c of channels) {
-      const key = 'ch_' + c.id;
+      const key = 'ch_' + group + '_' + c.id;
       const row = document.createElement('div');
       row.className = 'ch';
       const name = document.createElement('div');
@@ -650,10 +725,48 @@
     }
   }
 
+  const groupedAdSettings = {};
+  const adChannelsLoaded = {};
+  const adChannelsLoading = {};
+  async function loadAdChannels(group) {
+    if (adChannelsLoaded[group] || adChannelsLoading[group]) return;
+    adChannelsLoading[group] = true;
+    const form = $('#' + group + 'AudioForm');
+    const box = $('#' + group + 'PrerollChannels');
+    box.textContent = '채널 목록을 불러오는 중…';
+    try {
+      const { channels, warning } = await api('/ad-channels/' + group);
+      renderPrerollChannels(channels, group);
+      // 채널 입력만 채운다. 목록을 기다리는 동안 변경한 사용 여부·간격은 보존한다.
+      for (const input of box.querySelectorAll('input')) {
+        const id = input.name.slice('preroll.channels.'.length);
+        input.value = groupedAdSettings[group]?.preroll?.channels?.[id] || '';
+      }
+      $('#' + group + 'AdWarning').textContent = warning || (channels.length ? '' : '등록된 채널이 없어요. 채널 관리에서 먼저 추가해 주세요.');
+      $('button.primary', form).disabled = false;
+      adChannelsLoaded[group] = true;
+    } catch (err) {
+      box.textContent = err.message;
+    } finally { adChannelsLoading[group] = false; }
+  }
+  document.querySelectorAll('[data-retry-ad]').forEach((btn) => btn.onclick = () => {
+    const group = btn.dataset.retryAd;
+    if (adChannelsLoaded[group] && !confirm('채널 목록을 다시 불러오면 저장하지 않은 채널별 지면 입력이 초기화됩니다. 계속할까요?')) return;
+    adChannelsLoaded[group] = false;
+    $('button.primary', $('#' + group + 'AudioForm')).disabled = true;
+    loadAdChannels(group);
+  });
+  document.querySelectorAll('[data-apply-group]').forEach((btn) => btn.onclick = () => {
+    const group = btn.dataset.applyGroup;
+    const value = $('#' + group + 'PrerollId').value.trim();
+    if (!value || !confirm('이 탭의 모든 채널에 기본 지면을 적용할까요? 저장 후 반영됩니다.')) return;
+    document.querySelectorAll('#' + group + 'PrerollChannels input').forEach((el) => el.value = value);
+  });
+
   /* ---------- 탭 ---------- */
   // 하위 메뉴가 있는 위 탭: 채널 관리(라디오·뮤직·유튜브 채널), 가이드(라디오·뮤직·유튜브 채널 가이드)
-  const SUB_GROUPS = { manage: ['channels', 'music', 'youtube'], guide: ['urls', 'guide-music', 'guide-youtube'] };
-  const currentSub = { manage: 'channels', guide: 'urls' };
+  const SUB_GROUPS = { ads: ['ads-radio', 'ads-music', 'ads-asmr', 'ads-youtube'], manage: ['channels', 'music', 'youtube'], guide: ['urls', 'guide-music', 'guide-youtube'] };
+  const currentSub = { ads: 'ads-radio', manage: 'channels', guide: 'urls' };
 
   /** name: 위 탭 이름(ads·manage·apk·guide) 또는 하위 화면 이름(channels·music·youtube·urls·guide-music·guide-youtube) */
   function selectTab(name) {
@@ -670,6 +783,9 @@
     try { localStorage.setItem('mhz-admin-tab', panel); } catch {}
     name = panel;
     setPreviewGroup(name);
+    if (name === 'ads-asmr') loadAdChannels('asmr');
+    if (name === 'ads-music') loadAdChannels('music');
+    if (name === 'ads-youtube') loadAdChannels('youtube');
     if (name === 'channels') loadChannels();
     if (name === 'youtube') loadYoutube();
     if (name === 'music') loadMusic();
@@ -1257,11 +1373,17 @@
     const { settings, channels } = await api('/settings');
     renderPrerollChannels(channels);
     fill($('#audioForm'), settings.audio_ads);
+    for (const group of ['music', 'youtube', 'asmr']) {
+      groupedAdSettings[group] = settings[group + '_audio_ads'];
+      adChannelsLoaded[group] = false;
+      fill($('#' + group + 'AudioForm'), groupedAdSettings[group]);
+      $('button.primary', $('#' + group + 'AudioForm')).disabled = true;
+    }
     fill($('#admobForm'), settings.admob_units);
     show('app');
     let tab = 'ads';
     try { tab = localStorage.getItem('mhz-admin-tab') || 'ads'; } catch {}
-    selectTab(['notices', 'channels', 'music', 'youtube', 'apk', 'urls', 'guide-music', 'guide-youtube'].includes(tab) ? tab : 'ads');
+    selectTab(['ads-radio', 'ads-music', 'ads-asmr', 'ads-youtube', 'notices', 'channels', 'music', 'youtube', 'apk', 'urls', 'guide-music', 'guide-youtube'].includes(tab) ? tab : 'ads');
   }
 
   function bindSave(form, key) {
@@ -1272,6 +1394,9 @@
       try {
         const { value } = await api('/settings/' + key, { method: 'PUT', body: read(form) });
         fill(form, value);
+        if (key === 'asmr_audio_ads') groupedAdSettings.asmr = value;
+        if (key === 'music_audio_ads') groupedAdSettings.music = value;
+        if (key === 'youtube_audio_ads') groupedAdSettings.youtube = value;
         message(form, '저장했어요 ' + new Date().toLocaleTimeString('ko-KR'), true);
       } catch (err) {
         message(form, err.message, false);
@@ -1282,6 +1407,9 @@
   }
   bindSave($('#audioForm'), 'audio_ads');
   bindSave($('#admobForm'), 'admob_units');
+  bindSave($('#asmrAudioForm'), 'asmr_audio_ads');
+  bindSave($('#musicAudioForm'), 'music_audio_ads');
+  bindSave($('#youtubeAudioForm'), 'youtube_audio_ads');
 
   // 응답 확인 버튼(채널별 칸은 나중에 그려지므로 위임으로 받는다)
   document.addEventListener('click', async (e) => {
@@ -1289,7 +1417,7 @@
     if (!btn) return;
     {
       const id = btn.dataset.test;
-      const value = $('#' + CSS.escape(id)).value.trim() || $('#prerollId').value.trim();
+      const value = $('#' + CSS.escape(id)).value.trim() || btn.closest('form').querySelector('[name="preroll.media_script_no"]')?.value.trim() || '';
       const out = $(`[data-result="${CSS.escape(id)}"]`);
       out.textContent = '확인 중…';
       try {

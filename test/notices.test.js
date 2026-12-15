@@ -68,6 +68,8 @@ test('공지 관리 API는 기존 로그인·Origin 보호 적용', async (t) =>
     const res = await app.inject({ method, url: '/admin/api/notices' + (['PUT', 'DELETE'].includes(method) ? '/1' : '') }); assert.equal(res.statusCode, 401);
   }
   assert.equal((await app.inject({ method: 'PATCH', url: '/admin/api/notices/1/publication', payload: { is_published: false } })).statusCode, 401);
+  assert.equal((await app.inject('/admin/api/ad-channels/music')).statusCode, 401);
+  assert.equal((await app.inject({ method: 'PUT', url: '/admin/api/settings/music_audio_ads', payload: {} })).statusCode, 401);
   const login = await app.inject({ method: 'POST', url: '/admin/api/login', payload: { password: 'test-password-notices' } });
   assert.equal(login.statusCode, 200);
   const cookie = login.headers['set-cookie'].split(';')[0];

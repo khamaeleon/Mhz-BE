@@ -1,5 +1,9 @@
+import { INSTATION, INSTATION_IDS } from '../music/instation.js';
+
 // 어드민에서 고치는 앱 설정(app_config)의 기본값과 검사.
 // 앱(MHz-FE src/ads/adSettings.ts)의 기본값과 같게 유지한다. 앱은 GET /config 로 이 값을 읽는다.
+
+export const ASMR_IDS = new Set(INSTATION.filter((c) => c.category === 'asmr').map((c) => c.id));
 
 export const DEFAULTS = {
   // 오디오 광고(oaple DSP): 시작 광고 1회, 채널을 고를 때 라디오보다 먼저 재생하는 광고(프리롤)
@@ -13,6 +17,9 @@ export const DEFAULTS = {
       channels: {},
     },
   },
+  music_audio_ads: { preroll: { enabled: true, media_script_no: '93c12425-79c6-4a31-9ac6-cd23c63839a0', min_interval_sec: 10, channels: {} } },
+  asmr_audio_ads: { preroll: { enabled: true, media_script_no: '93c12425-79c6-4a31-9ac6-cd23c63839a0', min_interval_sec: 10, channels: {} } },
+  youtube_audio_ads: { preroll: { enabled: true, media_script_no: '93c12425-79c6-4a31-9ac6-cd23c63839a0', min_interval_sec: 10, channels: {} } },
   // AdMob 광고 단위 ID. 앱 ID 는 빌드에 들어가므로 여기서 바꿀 수 없다(app.json).
   // enabled: false 면 앱이 그 영역의 광고 칸 자체를 빼고 광고를 요청하지 않는다.
   admob_units: {
@@ -46,7 +53,11 @@ export function withDefaults(key, value) {
     for (const k of Object.keys(d)) out[k] = merge(d[k], isObj(v) ? v[k] : undefined);
     return out;
   };
-  return merge(DEFAULTS[key], value);
+  const result = merge(DEFAULTS[key], value);
+  if (key === 'asmr_audio_ads') {
+    result.preroll.channels = Object.fromEntries(Object.entries(result.preroll.channels).filter(([id]) => ASMR_IDS.has(id)));
+  }
+  return result;
 }
 
 /**
@@ -56,9 +67,9 @@ export function withDefaults(key, value) {
 export function validate(key, body, { channelIds = [] } = {}) {
   if (!isObj(body)) return { error: '형식이 올바르지 않아요' };
 
-  if (key === 'audio_ads') {
+  if (['audio_ads', 'music_audio_ads', 'youtube_audio_ads', 'asmr_audio_ads'].includes(key)) {
     const out = {};
-    for (const slot of ['launch', 'preroll']) {
+    for (const slot of (key === 'audio_ads' ? ['launch', 'preroll'] : ['preroll'])) {
       const s = body[slot];
       const label = slot === 'launch' ? '시작 광고' : '채널 재생 전 광고';
       if (!isObj(s)) return { error: `${label} 값이 없어요` };
@@ -76,7 +87,11 @@ export function validate(key, body, { channelIds = [] } = {}) {
         if (!isObj(map)) return { error: '채널별 지면 값이 올바르지 않아요' };
         out[slot].channels = {};
         for (const [ch, raw] of Object.entries(map)) {
-          if (!channelIds.includes(ch)) return { error: `없는 채널이에요: ${ch}` };
+          const validChannel = key === 'audio_ads' ? channelIds.includes(ch)
+            : key === 'asmr_audio_ads' ? ASMR_IDS.has(ch)
+            : key === 'music_audio_ads' ? INSTATION_IDS.has(ch) || /^inlive-live-[a-z0-9]{2,40}$/i.test(ch)
+            : /^youtube-(video|playlist)-[A-Za-z0-9_-]{6,64}$/.test(ch);
+          if (!validChannel) return { error: `없는 채널이거나 채널 ID 형식이 잘못됐어요: ${ch}` };
           const v = typeof raw === 'string' ? raw.trim() : '';
           if (!v) continue;
           if (!MEDIA_SCRIPT_RE.test(v)) return { error: `${ch} 채널 지면 ID가 올바르지 않아요` };
