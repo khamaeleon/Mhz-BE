@@ -29,6 +29,7 @@ import { createLiveCache, fetchLiveRooms } from './music/inlive.js';
 import { embedPage, KINDS, YT_ID_RE } from './music/youtube.js';
 import streamRoutes from './stream.js';
 import noticeRoutes from './notices.js';
+import faqRoutes from './faqs.js';
 import { readChannelOrder, sortByChannelOrder } from './channel-order.js';
 
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' } });
@@ -202,10 +203,7 @@ app.get('/config', async (_req, reply) => {
 
 await app.register(noticeRoutes, { query });
 
-app.get('/faqs', async (_req, reply) => {
-  const rows = await query('select * from faqs order by sort_order');
-  return cached(reply, 300, rows);
-});
+await app.register(faqRoutes, { query });
 
 // 인라이브 라이브 방송 목록. 사이트에서 받는 데 2초쯤 걸려서 1분 동안 같은 목록을 돌려준다(받다 실패하면 지난 목록)
 const inliveLive = createLiveCache(fetchLiveRooms, { ttlMs: 60_000 });

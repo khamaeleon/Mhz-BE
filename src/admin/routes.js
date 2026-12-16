@@ -13,6 +13,7 @@
 //   조각으로 나누는 이유: 앞단 nginx 의 요청 크기 제한(기본 1MB)을 설정 변경 없이 피하려고
 // GET  /admin/api/channels            채널 목록(활성 여부 포함)
 // PUT  /admin/api/channels/:id {is_active}   채널 켜기/끄기 — 끄면 GET /channels·검색·수집에서 빠지고 앱 목록에서 숨는다
+// /admin/api/notices..., /admin/api/faqs...   공지사항·FAQ 작성·수정·게시·순서 (src/admin/notices.js, faqs.js)
 // /admin/api/youtube...               유튜브 검색·등록·노출 관리 (src/admin/youtube.js)
 // /admin/api/music-channels...        인스테이션·인라이브 라이브 켜기/끄기 (src/admin/music.js)
 // 왼쪽 모바일 미리보기: WEB_APP_URL(기본 https://mhz.adpilot.co.kr)의 웹 앱을 iframe 으로 (src/admin/preview.js)
@@ -34,6 +35,7 @@ import musicAdminRoutes from './music.js';
 import adChannelRoutes from './ad-channels.js';
 import channelOrderRoutes from './channel-order.js';
 import noticeAdminRoutes from './notices.js';
+import faqAdminRoutes from './faqs.js';
 import youtubeAdminRoutes from './youtube.js';
 
 const PAGE = readFileSync(new URL('./page.html', import.meta.url), 'utf8');
@@ -221,6 +223,7 @@ export default async function adminRoutes(app, { getLiveRooms = async () => [] }
   await app.register(channelOrderRoutes, { query });
   await app.register(adChannelRoutes, { query, getLiveRooms });
   await app.register(noticeAdminRoutes, { query });
+  await app.register(faqAdminRoutes, { query });
   await app.register(youtubeAdminRoutes, { query });
 
   /* ---------- 뮤직 채널 (인스테이션·인라이브 라이브 켜기/끄기) ---------- */
