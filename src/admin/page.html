@@ -249,11 +249,11 @@
         <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
           <h2>앱 스플래시 시안 (1·3·4번)</h2>
           <div class="row" style="gap:8px">
-            <a href="/admin/splash-options" target="_blank" rel="noopener"><button type="button">새 창으로 열기</button></a>
-            <a href="/admin/splash-options?download=1"><button type="button">다운로드</button></a>
+            <a href="/design/splash" target="_blank" rel="noopener"><button type="button">새 창으로 열기</button></a>
+            <a href="/design/splash?download=1"><button type="button">다운로드</button></a>
           </div>
         </div>
-        <p class="desc">앱을 켤 때 나오는 움직이는 스플래시 후보예요. 배경은 Codex 이미지 생성, 로고는 앱 M6Hz 로고. 각 칸의 '다시 보기'로 처음부터 재생돼요. 2026-12-17 기준(2번 브랜드 블루는 제외).</p>
+        <p class="desc">로그인 없이 볼 수 있는 공개 주소 <code>/design/splash</code> 를 띄워요(밖에 전달할 때 이 주소를 보내면 돼요). 앱을 켤 때 나오는 움직이는 스플래시 후보예요. 배경은 Codex 이미지 생성, 로고는 앱 M6Hz 로고. 각 칸의 '다시 보기'로 처음부터 재생돼요. 2026-12-17 기준(2번 브랜드 블루는 제외).</p>
         <ul class="desc">
           <li><b>1. 밤하늘 + 주파수 튜닝</b> — 바늘이 세 번 만에 98.0MHz 를 찾고, 맞으면 로고가 선명해지며 ON AIR·전파 파동이 계속 퍼져요.</li>
           <li><b>3. 스펙트럼 + 이퀄라이저</b> — 아래 스펙트럼이 출렁이고 로고가 음량계처럼 튀어 올라요.</li>
@@ -856,7 +856,7 @@
     if (name === 'faqs') loadFaqs();
     if (name === 'urls') loadChannelUrls();
     // 스플래시 시안(3MB 남짓)은 처음 열 때만 불러온다
-    if (name === 'guide-splash' && !$('#splashFrame').src) $('#splashFrame').src = '/admin/splash-options';
+    if (name === 'guide-splash' && !$('#splashFrame').src) $('#splashFrame').src = '/design/splash';
   }
 
 
@@ -1627,7 +1627,6 @@
 
   $('#logout').addEventListener('click', async () => {
     await api('/logout', { method: 'POST', body: {} }).catch(() => {});
-    $('#splashFrame').removeAttribute('src'); // 로그아웃하면 시안 화면도 비운다
     show('login');
   });
 
