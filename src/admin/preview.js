@@ -27,14 +27,14 @@ export function hubOrigins(value) {
   return list.length ? [...new Set(list)] : DEFAULT_HUB_ORIGINS;
 }
 
-/** 어드민 페이지 CSP. 웹 앱 주소만 iframe 으로 넣을 수 있고, 어드민 자체는 허브에만 넣을 수 있다 */
+/** 어드민 페이지 CSP. 웹 앱 주소와 어드민 자신(스플래시 시안 페이지)만 iframe 으로 넣을 수 있고, 어드민 자체는 허브에만 넣을 수 있다 */
 export function adminCsp(webOrigin, hubs = DEFAULT_HUB_ORIGINS) {
   return [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https:",
-    `frame-src ${webOrigin}`,
+    `frame-src 'self' ${webOrigin}`,
     `frame-ancestors 'self' ${hubs.join(' ')}`,
     "base-uri 'none'",
     "form-action 'self'",

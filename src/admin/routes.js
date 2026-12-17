@@ -11,6 +11,7 @@
 // PUT  /admin/api/apk/chunk?id=&offset=  (application/octet-stream, 768KB 이하) 조각 이어 붙이기
 // POST /admin/api/apk/finish {id}     다 받았으면 공개 다운로드(GET /download)의 파일을 바꾼다
 //   조각으로 나누는 이유: 앞단 nginx 의 요청 크기 제한(기본 1MB)을 설정 변경 없이 피하려고
+// GET  /admin/splash-options          앱 스플래시 시안(1·3·4번) 페이지 — 로그인 필요, ?download=1 내려받기
 // GET  /admin/api/channels            채널 목록(활성 여부 포함)
 // PUT  /admin/api/channels/:id {is_active}   채널 켜기/끄기 — 끄면 GET /channels·검색·수집에서 빠지고 앱 목록에서 숨는다
 // /admin/api/notices..., /admin/api/faqs...   공지사항·FAQ 작성·수정·게시·순서 (src/admin/notices.js, faqs.js)
@@ -42,6 +43,12 @@ const PAGE = readFileSync(new URL('./page.html', import.meta.url), 'utf8');
 // 앱과 같은 로고(MHz-FE assets/logo.png, icon.png 를 64px 로 줄인 favicon) — 로고를 바꾸면 여기도 같이
 const LOGO = readFileSync(new URL('./logo.png', import.meta.url));
 const FAVICON = readFileSync(new URL('./favicon.png', import.meta.url));
+// 앱 스플래시 시안(1·3·4번) — 배경·로고를 안에 넣은 단일 HTML(MHz-FE assets/design/splash-bg/splash-options-1-3-4.html 복사본).
+// 시안을 바꾸면 그 파일을 다시 복사한다. 로그인해야 볼 수 있다
+const SPLASH_OPTIONS = readFileSync(new URL('./splash-options.html', import.meta.url));
+const SPLASH_PATH = '/admin/splash-options';
+// 시안 페이지는 스크립트·스타일·이미지를 모두 안에 담고 있어 밖으로 나가는 요청이 없다. 어드민 안 iframe 에만 넣을 수 있다
+const SPLASH_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
 /** '채널 URL' 탭 문서(채널별 미디어·편성표·선곡표 원본 URL 샘플). Dockerfile 이 docs 폴더를 같이 넣는다 */
 const CHANNEL_URLS_DOC = new URL('../../docs/channels-sample.md', import.meta.url);
 const COOKIE = 'mhz_admin';
@@ -100,7 +107,10 @@ export default async function adminRoutes(app, { getLiveRooms = async () => [] }
   app.addHook('onSend', async (req, reply) => {
     reply.header('cache-control', 'no-store');
     // 어드민 페이지는 CSP frame-ancestors 로 허브만 허용한다(x-frame-options 는 특정 주소 허용이 안 돼서 뺀다)
-    if (req.url.split('?')[0] !== '/admin') reply.header('x-frame-options', 'DENY');
+    // 스플래시 시안 페이지는 어드민 안 iframe 으로 보여 주므로 같은 주소에서만 허용
+    const path = req.url.split('?')[0];
+    if (path === SPLASH_PATH) reply.header('x-frame-options', 'SAMEORIGIN');
+    else if (path !== '/admin') reply.header('x-frame-options', 'DENY');
     reply.header('x-content-type-options', 'nosniff');
     reply.header('referrer-policy', 'no-referrer');
   });
@@ -129,6 +139,13 @@ export default async function adminRoutes(app, { getLiveRooms = async () => [] }
   app.get('/admin/', async (_req, reply) => reply.redirect('/admin'));
   app.get('/admin/logo.png', async (_req, reply) => reply.type('image/png').send(LOGO));
   app.get('/admin/favicon.png', async (_req, reply) => reply.type('image/png').send(FAVICON));
+  // 스플래시 시안: 가이드 > 스플래시 시안 탭의 iframe·새 창. ?download=1 이면 파일로 내려받기
+  app.get(SPLASH_PATH, async (req, reply) => {
+    if (!validToken(readCookie(req))) return reply.code(401).type('text/plain; charset=utf-8').send('로그인이 필요해요');
+    reply.header('content-security-policy', SPLASH_CSP);
+    if (req.query?.download === '1') reply.header('content-disposition', 'attachment; filename="mhz-splash-options-1-3-4.html"');
+    return reply.type('text/html; charset=utf-8').send(SPLASH_OPTIONS);
+  });
 
   /* ---------- 로그인 ---------- */
 
