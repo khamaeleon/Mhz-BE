@@ -15,7 +15,8 @@
 // PUT  /admin/api/channels/:id {is_active}   채널 켜기/끄기 — 끄면 GET /channels·검색·수집에서 빠지고 앱 목록에서 숨는다
 // /admin/api/notices..., /admin/api/faqs...   공지사항·FAQ 작성·수정·게시·순서 (src/admin/notices.js, faqs.js)
 // /admin/api/youtube...               유튜브 검색·등록·노출 관리 (src/admin/youtube.js)
-// /admin/api/music-channels...        인스테이션·인라이브 라이브 켜기/끄기 (src/admin/music.js)
+// /admin/api/podcasts...              팟캐스트 채널 추가·수정·카테고리·노출·삭제 (src/admin/podcasts.js)
+// /admin/api/music-channels...        인라이브 라이브 방송국 켜기/끄기 (src/admin/music.js)
 // 왼쪽 모바일 미리보기: WEB_APP_URL(기본 https://mhz.adpilot.co.kr)의 웹 앱을 iframe 으로 (src/admin/preview.js)
 //
 // 로그인: .env 의 ADMIN_PASSWORD 하나. 없으면 어드민 전체를 닫는다(404).
@@ -34,6 +35,7 @@ import { DEFAULTS, EDITABLE_KEYS, validate, withDefaults } from './settings.js';
 import musicAdminRoutes from './music.js';
 import adChannelRoutes from './ad-channels.js';
 import channelOrderRoutes from './channel-order.js';
+import podcastAdminRoutes from './podcasts.js';
 import noticeAdminRoutes from './notices.js';
 import faqAdminRoutes from './faqs.js';
 import youtubeAdminRoutes from './youtube.js';
@@ -226,8 +228,9 @@ export default async function adminRoutes(app, { getLiveRooms = async () => [] }
   await app.register(faqAdminRoutes, { query });
   await app.register(youtubeAdminRoutes, { query });
 
-  /* ---------- 뮤직 채널 (인스테이션·인라이브 라이브 켜기/끄기) ---------- */
+  /* ---------- 팟캐스트 채널, 인라이브 라이브 방송국 ---------- */
 
+  await app.register(podcastAdminRoutes, { query });
   await app.register(musicAdminRoutes, { query, getLiveRooms });
 
   /* ---------- oaple 광고 응답 확인 ---------- */

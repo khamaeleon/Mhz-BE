@@ -1,7 +1,5 @@
-import { ASMR_IDS } from './settings.js';
-import { INSTATION } from '../music/instation.js';
-
-/** 광고 설정용 채널 목록. 방송이 끝난 라이브·삭제된 유튜브의 기존 지면도 보존한다. */
+/** 광고 설정용 채널 목록. music = 팟캐스트 뮤직 카테고리 + 라이브, asmr = 그 밖의 팟캐스트 카테고리(키 이름은 예전 그대로).
+ * 방송이 끝난 라이브·삭제된 유튜브의 기존 지면도 보존한다. */
 export default async function adChannelRoutes(app, { query, getLiveRooms }) {
   app.get('/admin/api/ad-channels/:group', async (req, reply) => {
     const { group } = req.params;
@@ -10,12 +8,13 @@ export default async function adChannelRoutes(app, { query, getLiveRooms }) {
     let channels = [];
     let warning = null;
     if (group === 'music' || group === 'asmr') {
-      const hidden = await query('select kind, ref_id from music_hidden');
-      const off = new Set(hidden.map((r) => `${r.kind}:${r.ref_id}`));
-      channels = INSTATION.filter((c) => group === 'asmr' ? c.category === 'asmr' : c.category !== 'asmr').map((c) => ({ id: c.id, name: c.name, is_active: !off.has(`instation:${c.id}`) }));
+      const rows = await query('select id, name, category, is_active from podcast_channels order by sort_order, id');
+      channels = rows.filter((c) => (c.category === 'music') === (group === 'music')).map(({ id, name, is_active }) => ({ id, name, is_active }));
       if (group === 'music') try {
+        const hidden = await query(`select ref_id from music_hidden where kind = 'live'`);
+        const off = new Set(hidden.map((r) => r.ref_id));
         const rooms = await getLiveRooms();
-        channels.push(...rooms.map((r) => ({ id: `inlive-live-${r.id}`, name: r.station || r.title, is_active: !off.has(`live:${r.id}`) })));
+        channels.push(...rooms.map((r) => ({ id: `inlive-live-${r.id}`, name: r.station || r.title, is_active: !off.has(r.id) })));
       } catch {
         warning = '라이브 목록을 받지 못했어요. 기존 지면은 유지되며 인스테이션은 설정할 수 있어요.';
       }
@@ -25,7 +24,6 @@ export default async function adChannelRoutes(app, { query, getLiveRooms }) {
     }
     const seen = new Set(channels.map((c) => c.id));
     for (const id of Object.keys(stored?.value?.preroll?.channels ?? {})) {
-      if (group === 'music' && ASMR_IDS.has(id)) continue;
       if (!seen.has(id)) channels.push({ id, name: '기존 지면 · 현재 목록에 없는 채널', is_active: false });
     }
     return { channels, warning };

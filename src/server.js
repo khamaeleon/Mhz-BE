@@ -13,7 +13,8 @@
 // /download                         테스트용 Android APK 다운로드 페이지 (src/download/routes.js)
 // GET /artwork?src=                 잠금화면·알림 플레이어용 정사각형 아트워크 (src/artwork.js)
 // GET /music/inlive/live            인라이브 회원 라이브 방송 목록(공개 방만, 1분 캐시, 어드민에서 숨긴 방송국 제외) — 앱 뮤직 (src/music/inlive.js)
-// GET /music/settings               어드민에서 숨긴 인스테이션 채널 id 목록 (앱이 뮤직 목록에서 뺀다)
+// GET /podcasts                     팟캐스트 채널(카테고리별, 켜진 것만) — 앱 뮤직·팟캐스트 (src/music/podcasts.js)
+// GET /music/settings               예전 앱 버전용: 숨긴 인스테이션 id 와 순서 (src/music/instation.js)
 // GET /music/youtube                 어드민에서 고른 유튜브 재생목록·영상 (src/music/youtube.js)
 // GET /music/youtube/embed/:kind/:id 앱 WebView 용 유튜브 공식 퍼가기 플레이어 페이지 (등록·노출 중인 것만)
 // GET /stream/mbc/:channel          웹(브라우저)용 MBC 스트림 주소 (MBC 조회 API 가 CORS 를 막아서, src/stream.js)
@@ -26,6 +27,8 @@ import downloadRoutes from './download/routes.js';
 import { pool, query, queryOne } from './db.js';
 import { filterHiddenLive } from './music/channels.js';
 import { createLiveCache, fetchLiveRooms } from './music/inlive.js';
+import { legacySettings } from './music/instation.js';
+import podcastRoutes from './music/podcasts.js';
 import { embedPage, KINDS, YT_ID_RE } from './music/youtube.js';
 import streamRoutes from './stream.js';
 import noticeRoutes from './notices.js';
@@ -222,9 +225,11 @@ app.get('/music/inlive/live', async (req, reply) => {
   }
 });
 
+await app.register(podcastRoutes, { query });
+
+// 예전 앱 버전(인스테이션이 앱에 고정된 버전)용. 새 앱은 GET /podcasts 를 쓴다
 app.get('/music/settings', async (_req, reply) => {
-  const [hidden, music, asmr] = await Promise.all([hiddenIds('instation'), readChannelOrder(query, 'music'), readChannelOrder(query, 'asmr')]);
-  return cached(reply, 60, { hidden_instation: [...hidden], order_music: music, order_asmr: asmr });
+  return cached(reply, 60, legacySettings(await query('select id, category from podcast_channels where is_active order by sort_order, id')));
 });
 
 app.get('/music/youtube', async (_req, reply) => {

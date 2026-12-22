@@ -156,18 +156,18 @@ npm run migrate && npm run dev
 
 ## 탭별 프리롤 광고
 
-어드민 **광고 설정** 아래에 **라디오·공통 광고 / 뮤직 광고 / ASMR 광고 / 유튜브뮤직 광고**가 있습니다.
+어드민 **광고 설정** 아래에 **라디오·공통 광고 / 뮤직 광고 / 팟캐스트 광고 / 유튜브뮤직 광고**가 있습니다.
 각 탭에서 프리롤 사용 여부, 기본 지면, 채널별 지면, 채널 간 최소 광고 간격(초)을 저장합니다.
 빈 채널 지면은 해당 탭의 기본 지면을 사용합니다. 전체 적용과 지면 응답 확인도 지원합니다.
 
 - `audio_ads`: 기존 시작 광고와 라디오 프리롤 (기존 설정 유지).
-- `music_audio_ads`: 음악 인스테이션·라이브 방송국 프리롤.
-- `asmr_audio_ads`: ASMR 5채널의 독립 프리롤.
+- `music_audio_ads`: 팟캐스트 '뮤직' 카테고리 채널·라이브 방송국 프리롤.
+- `asmr_audio_ads`: 뮤직 외 팟캐스트 카테고리의 프리롤 (키 이름은 저장된 설정을 잇기 위해 그대로).
 - `youtube_audio_ads`: 등록된 영상·재생목록별 프리롤.
 - `GET /admin/api/ad-channels/music|asmr|youtube`: 인증된 광고 설정용 채널 목록. 종료된 라이브·삭제된 항목의 저장 지면은 유지합니다.
 - `PUT /admin/api/settings/music_audio_ads|youtube_audio_ads`: `{ "preroll": { "enabled": true, "media_script_no": "지면ID", "min_interval_sec": 30, "channels": { "채널ID": "채널지면ID" } } }`.
 
-뮤직 ID는 `inlive-<번호>` 또는 `inlive-live-<방송국ID>`, 유튜브 ID는 `youtube-video-<영상ID>` 또는 `youtube-playlist-<재생목록ID>`입니다.
+팟캐스트 ID는 `inlive-<번호>`(인스테이션) 또는 `podcast-<번호>`, 라이브는 `inlive-live-<방송국ID>`, 유튜브 ID는 `youtube-video-<영상ID>` 또는 `youtube-playlist-<재생목록ID>`입니다.
 제한 시간은 **앱 전체에서 마지막으로 재생된 프리롤 종료 시각**부터 계산하고, 다음에 고르는 탭의 간격을 적용합니다.
 예를 들어 뮤직 60초·유튜브뮤직 30초라면, 뮤직 광고 종료 20초 뒤 유튜브를 골라도 광고는 생략됩니다.
 0초는 매번 요청하며, 광고가 없거나 재생 시작에 실패한 경우는 제한에 포함하지 않습니다.
@@ -182,17 +182,24 @@ ASMR 분리 배포 전 `npm run migrate`로 `010_asmr_audio_ads.sql`을 적용�
 
 ## 채널 관리와 드래그 정렬
 
-채널 관리의 **라디오 / 뮤직 / ASMR / 유튜브** 목록은 썸네일·이름·설명·노출 스위치가 있는 같은 가로형 배치입니다.
-ASMR 5채널은 뮤직 목록에서 제외되어 ASMR 메뉴에서 관리합니다.
+채널 관리의 **라디오 / 팟캐스트 / 유튜브** 목록은 썸네일·이름·설명·노출 스위치가 있는 같은 가로형 배치입니다.
+
+**팟캐스트 채널**에서 카테고리(뮤직·경제·드라마·소설·e-book·ASMR)·노출·순서를 바꾸고, 목록 위의 **채널 추가** 버튼(팝업)에서 주소로 등록합니다.
+오디오 스트림(MP3·AAC)·HLS(m3u8)·PLS·팟캐스트 RSS 를 자동으로 판별하며, RSS 는 가장 최근 회차를 재생합니다. `https`만 가능합니다(`inlive.co.kr`만 `http` 허용).
+
+- `GET /podcasts`: 앱용 목록 (켜진 채널). `GET /music/settings`는 예전 앱 버전용입니다.
+- `GET|POST /admin/api/podcasts`, `PUT|DELETE /admin/api/podcasts/:id`, `POST /admin/api/podcasts/inspect`(형식 확인).
+- 배포 전 `npm run migrate`로 `012_podcast_channels.sql`을 적용하세요. 기존 17채널의 노출 여부와 순서를 이어받습니다.
+
 왼쪽 손잡이를 마우스나 터치로 드래그하면 바로 저장합니다. 손잡이에 포커스를 두고 위/아래 방향키로도 이동할 수 있습니다.
 필터로 일부만 보고 정렬하면 숨겨진 채널 위치를 유지하며, 저장 실패 시 서버 순서를 다시 불러옵니다.
 
-- `GET /admin/api/channel-order/:group`: 저장된 순서 (`radio`, `music`, `asmr`, `youtube`).
-- `PUT /admin/api/channel-order/:group`: `{ "ids": ["채널ID", "..."] }`. 라디오·유튜브는 전체 목록을 한 SQL로 갱신합니다.
-- 뮤직·ASMR은 기존 `app_config`의 `channel_order_music`, `channel_order_asmr`에 별도로 저장합니다. 추가 스키마 변경은 없습니다.
+- `GET /admin/api/channel-order/:group`: 저장된 순서 (`radio`, `podcast`, `youtube`, 라이브 방송국은 `music`).
+- `PUT /admin/api/channel-order/:group`: `{ "ids": ["채널ID", "..."] }`. 라디오·팟캐스트·유튜브는 전체 목록을 한 SQL로 갱신합니다.
+- 라이브 방송국 순서는 `app_config`의 `channel_order_music`에 저장합니다.
 - 뮤직 라이브 ID는 `inlive-live-<방송국ID>`, 유튜브 순서 API ID는 `music_youtube.id`의 문자열입니다.
-- 앱의 라디오 목록은 `/channels` 순서, 인스테이션·ASMR은 `/music/settings`의 `order_music`·`order_asmr`, 라이브는 서버 정렬을 사용합니다.
-- 앱의 인스테이션·라이브 섹션과 장르 분류는 유지되며 각 섹션 안에서 설정한 순서로 표시합니다. 새 채널은 기존 순서 뒤에 붙습니다.
+- 앱의 라디오 목록은 `/channels` 순서, 팟캐스트는 `/podcasts` 순서, 라이브는 서버 정렬을 사용합니다.
+- 앱의 뮤직 채널·라이브 섹션과 카테고리 분류는 유지되며 각 섹션 안에서 설정한 순서로 표시합니다. 새 채널은 기존 순서 뒤에 붙습니다.
 - 라디오 seed 재실행은 관리자 노출 여부와 정렬을 덮어쓰지 않습니다.
 
 서버·앱 업데이트 후 적용되며 목록 캐시와 조회 주기에 따라 반영까지 1~2분 정도 걸릴 수 있습니다.

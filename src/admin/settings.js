@@ -1,9 +1,10 @@
-import { INSTATION, INSTATION_IDS } from '../music/instation.js';
-
 // 어드민에서 고치는 앱 설정(app_config)의 기본값과 검사.
 // 앱(MHz-FE src/ads/adSettings.ts)의 기본값과 같게 유지한다. 앱은 GET /config 로 이 값을 읽는다.
 
-export const ASMR_IDS = new Set(INSTATION.filter((c) => c.category === 'asmr').map((c) => c.id));
+// 팟캐스트 채널 id (podcast_channels): 인라이브 인스테이션 inlive-<번호>, 어드민에서 추가한 채널 podcast-<번호>.
+// 카테고리를 바꾸면 광고 분류가 옮겨 가므로 분류가 아니라 형식만 검사한다.
+const PODCAST_ID_RE = /^(inlive|podcast)-\d{1,12}$/;
+const LIVE_ID_RE = /^inlive-live-[a-z0-9]{2,40}$/i;
 
 export const DEFAULTS = {
   // 오디오 광고(oaple DSP): 시작 광고 1회, 채널을 고를 때 라디오보다 먼저 재생하는 광고(프리롤)
@@ -18,6 +19,7 @@ export const DEFAULTS = {
     },
   },
   music_audio_ads: { preroll: { enabled: true, media_script_no: '93c12425-79c6-4a31-9ac6-cd23c63839a0', min_interval_sec: 10, channels: {} } },
+  // 팟캐스트 광고(뮤직 외 카테고리). 이미 저장된 지면을 잇기 위해 키 이름은 asmr 그대로 둔다
   asmr_audio_ads: { preroll: { enabled: true, media_script_no: '93c12425-79c6-4a31-9ac6-cd23c63839a0', min_interval_sec: 10, channels: {} } },
   youtube_audio_ads: { preroll: { enabled: true, media_script_no: '93c12425-79c6-4a31-9ac6-cd23c63839a0', min_interval_sec: 10, channels: {} } },
   // AdMob 광고 단위 ID. 앱 ID 는 빌드에 들어가므로 여기서 바꿀 수 없다(app.json).
@@ -54,8 +56,8 @@ export function withDefaults(key, value) {
     return out;
   };
   const result = merge(DEFAULTS[key], value);
-  if (key === 'asmr_audio_ads') {
-    result.preroll.channels = Object.fromEntries(Object.entries(result.preroll.channels).filter(([id]) => ASMR_IDS.has(id)));
+  if (key === 'asmr_audio_ads') { // 뮤직 설정을 이어받을 때 라이브 방송국 지면은 뺀다
+    result.preroll.channels = Object.fromEntries(Object.entries(result.preroll.channels).filter(([id]) => PODCAST_ID_RE.test(id)));
   }
   return result;
 }
@@ -88,8 +90,8 @@ export function validate(key, body, { channelIds = [] } = {}) {
         out[slot].channels = {};
         for (const [ch, raw] of Object.entries(map)) {
           const validChannel = key === 'audio_ads' ? channelIds.includes(ch)
-            : key === 'asmr_audio_ads' ? ASMR_IDS.has(ch)
-            : key === 'music_audio_ads' ? INSTATION_IDS.has(ch) || /^inlive-live-[a-z0-9]{2,40}$/i.test(ch)
+            : key === 'asmr_audio_ads' ? PODCAST_ID_RE.test(ch)
+            : key === 'music_audio_ads' ? PODCAST_ID_RE.test(ch) || LIVE_ID_RE.test(ch)
             : /^youtube-(video|playlist)-[A-Za-z0-9_-]{6,64}$/.test(ch);
           if (!validChannel) return { error: `없는 채널이거나 채널 ID 형식이 잘못됐어요: ${ch}` };
           const v = typeof raw === 'string' ? raw.trim() : '';
