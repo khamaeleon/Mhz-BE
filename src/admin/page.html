@@ -4,6 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, nofollow" />
+<!-- 오른쪽 모바일 미리보기에 띄울 웹 앱 주소(서버가 WEB_APP_URL 로 채움, src/admin/preview.js) -->
+<meta name="mhz-web-app" content="__WEB_APP_ORIGIN__" />
 <title>메가헤르츠 어드민</title>
 <link rel="icon" type="image/png" href="/admin/favicon.png" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -15,15 +17,15 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
-  /* 레이아웃: 상단 바(고정) / 왼쪽 세로 메뉴(고정) / 본문. 로그인 화면은 본문만 */
-  :root { --top: 56px; --side: 220px; }
+  /* 레이아웃: 상단 바(고정) / 왼쪽 세로 메뉴(고정) / 본문 / 오른쪽 앱 미리보기(고정, 넓은 창에서만). 로그인 화면은 본문만 */
+  :root { --top: 56px; --side: 220px; --pv: 420px; }
   body { padding-top: var(--top); }
   header { position: fixed; top: 0; left: 0; right: 0; height: var(--top); z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; background: rgba(14, 14, 18, .92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
   header h1 { font-size: 17px; margin: 0; }
   header h1 { display: flex; align-items: center; gap: 10px; }
   header h1 .brand { height: 22px; width: auto; display: block; }
   main { max-width: 760px; margin: 0 auto; padding: 24px 16px 80px; }
-  body.authed main { max-width: none; margin: 0 0 0 var(--side); padding: 28px 32px 80px; }
+  body.authed main { max-width: none; margin: 0 var(--pv) 0 var(--side); padding: 28px 32px 80px; }
   body.authed #app { max-width: 820px; margin: 0 auto; }
 
   #noticeDialog, #faqDialog, #pcDialog { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; padding: 24px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); }
@@ -154,7 +156,28 @@
   .badge.warn { background: rgba(255, 196, 0, .15); color: #ffc400; }
   .badge.ok { background: rgba(61, 220, 151, .15); color: var(--ok); }
 
-  /* 좁은 창: 왼쪽 메뉴를 위쪽 가로 줄로 */
+  /* ---------- 오른쪽 모바일 미리보기 (로그인 후 모든 메뉴) ---------- */
+  #preview { position: fixed; top: var(--top); right: 0; bottom: 0; width: var(--pv); padding: 16px 20px; border-left: 1px solid var(--border); background: var(--bg); display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 10; }
+  #preview .bar { width: 100%; max-width: 380px; display: flex; align-items: center; gap: 8px; }
+  #preview .bar strong { font-size: 14px; flex: 1; }
+  #preview .bar small { color: var(--sub); font-weight: 400; margin-left: 6px; }
+  #preview .bar a, #preview .bar button { font-size: 12px; padding: 5px 10px; }
+  #preview .bar a { color: var(--text); border: 1px solid var(--border); border-radius: 8px; text-decoration: none; }
+  #preview .phone { width: min(380px, calc((100vh - var(--top) - 90px) * 390 / 844)); aspect-ratio: 390 / 844; border: 10px solid #000; border-radius: 44px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px var(--border), 0 20px 50px rgba(0, 0, 0, .5); }
+  #preview iframe { width: 100%; height: 100%; border: 0; display: block; background: #0e0e12; }
+  #previewStatus { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 4px; }
+  #previewStatus:empty { display: none; }
+  #previewStatus .line { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sub); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
+  #previewStatus .line b { color: var(--text); font-weight: 600; }
+  #previewStatus .line .t { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text); }
+  #previewStatus .line.done { color: var(--ok); }
+  #previewStatus .line button { font-size: 11px; padding: 3px 8px; margin-left: auto; }
+  /* 창이 좁으면 미리보기를 띄우지 않는다 (본문 위로 옮기지 않음 — 2026-12-22 사용자 결정) */
+  @media (max-width: 1280px) {
+    #preview { display: none; }
+    body.authed main { margin-right: 0; }
+  }
+  /* 더 좁은 창: 왼쪽 메뉴를 위쪽 가로 줄로 */
   @media (max-width: 760px) {
     #sidebar { position: static; width: auto; border-right: 0; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 4px; padding: 10px; }
     #sidebar .label { display: none; }
@@ -195,6 +218,16 @@
     <button type="button" data-sub="guide-music" aria-selected="false">뮤직 채널 가이드</button>
     <button type="button" data-sub="guide-youtube" aria-selected="false">유튜브 채널 가이드</button>
   </nav>
+</aside>
+
+<aside id="preview" class="hidden" aria-label="앱 미리보기">
+  <div class="bar">
+    <strong>앱 미리보기<small>실제 앱과 같은 시점에 반영돼요</small></strong>
+    <button type="button" id="previewReload">새로고침</button>
+    <a id="previewOpen" target="_blank" rel="noopener">새 창</a>
+  </div>
+  <div id="previewStatus" aria-live="polite"></div>
+  <div class="phone"><iframe id="previewFrame" title="앱 미리보기" referrerpolicy="no-referrer"></iframe></div>
 </aside>
 
 <main>
@@ -581,15 +614,116 @@
     const data = await res.json().catch(() => ({}));
     if (res.status === 401 && path !== '/login') { show('login'); throw new Error(data.error || '로그인이 필요해요'); }
     if (!res.ok) throw new Error(data.error || `오류 (HTTP ${res.status})`);
+    // 저장(쓰기)이 성공하면 실제 앱에 언제 반영되는지 미리보기 위에 보여 준다(미리보기는 새로고침하지 않는다)
+    if (opts.method && opts.method !== 'GET') notePreviewChange(path);
     return data;
   }
+
+  /* ---------- 오른쪽 모바일 미리보기 (웹 앱을 iframe 으로, 저장한 뒤 모습만) ---------- */
+  const WEB_APP = document.querySelector('meta[name="mhz-web-app"]').content;
+  // 채널 관리 하위 탭 → 앱 LIVE 대카테고리 (MHz-FE src/previewParams.ts)
+  const PREVIEW_GROUP = { channels: 'radio', podcasts: 'podcast', 'music-live': 'music', youtube: 'ai' };
+  let previewGroup = null;
+  let previewLoaded = false;
+
+  /*
+   * 실제 앱 반영 시점 = 앱이 다시 읽는 주기 + 서버 응답 캐시(Cache-Control) (MHz-FE src/api, MHz-BE src/server.js)
+   *  - 라디오 채널: GET /channels 1분마다 + 캐시 1분 → 최대 2분
+   *  - 팟캐스트 채널: GET /podcasts 1분마다 + 캐시 1분 → 최대 2분
+   *  - 라이브 방송: /music/inlive/live 1분마다 + 캐시 1분 + 라이브 목록 서버 캐시 1분 → 최대 3분
+   *  - 유튜브: GET /music/youtube 5분마다 + 캐시 1분 → 최대 6분
+   *  - 광고 설정: GET /config 는 앱을 켤 때 한 번만 + 캐시 5분 → 앱을 다시 켜야(5분 뒤부터 확실히) 반영
+   * 미리보기 앱도 같은 주기·캐시로 읽으므로 시간이 지나면 저절로 바뀐다. 시간은 '최대' 값이다.
+   */
+  const PREVIEW_CHANGES = [
+    { re: /^\/channels\//, kind: 'channels', label: '라디오 채널', sec: 120 },
+    { re: /^\/podcasts(?!\/inspect)/, kind: 'podcasts', label: '팟캐스트 채널', sec: 120 },
+    { re: /^\/music-channels\//, kind: 'music', label: '뮤직 라이브', sec: 180 },
+    { re: /^\/youtube(\/|$)/, kind: 'youtube', label: '유튜브 채널', sec: 360 },
+    { re: /^\/faqs(\/|$)/, kind: 'faqs', label: 'FAQ', sec: 600 }, // 앱 FAQ 화면 캐시 10분, 서버 no-store
+    { re: /^\/settings\//, kind: 'settings', label: '광고 설정', sec: 300, restart: true },
+  ];
+  const pending = new Map(); // kind → { label, until, restart }
+  let statusTimer = null;
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+  function notePreviewChange(path) {
+    const c = PREVIEW_CHANGES.find((x) => x.re.test(path));
+    if (!c) return; // 로그인·APK 등 앱 화면과 상관없는 요청
+    pending.set(c.kind, { label: c.label, until: Date.now() + c.sec * 1000, restart: !!c.restart });
+    renderPreviewStatus();
+    statusTimer ??= setInterval(renderPreviewStatus, 1000);
+  }
+  function renderPreviewStatus() {
+    const box = $('#previewStatus');
+    box.replaceChildren();
+    const now = Date.now();
+    for (const [kind, p] of pending) {
+      const left = Math.ceil((p.until - now) / 1000);
+      if (left < -10) { pending.delete(kind); continue; } // 끝나고 10초 뒤 지운다
+      const line = document.createElement('div');
+      line.className = 'line' + (left <= 0 ? ' done' : '');
+      const b = document.createElement('b');
+      b.textContent = p.label;
+      const text = document.createElement('span');
+      const t = document.createElement('span');
+      t.className = 't';
+      if (p.restart) {
+        text.textContent = left > 0 ? '앱을 다시 켜면 반영 · 서버 캐시' : '이제 앱을 다시 켜면 반영돼요';
+        if (left > 0) t.textContent = mmss(left);
+        line.append(b, text, t);
+        if (left <= 0) {
+          const btn = document.createElement('button');
+          btn.type = 'button'; btn.textContent = '앱 다시 켜기';
+          btn.addEventListener('click', () => { pending.delete(kind); loadPreview(); renderPreviewStatus(); });
+          line.append(btn);
+        }
+      } else {
+        text.textContent = left > 0 ? '실제 앱 반영까지 최대' : '반영 시간이 지났어요';
+        if (left > 0) t.textContent = mmss(left);
+        line.append(b, text, t);
+      }
+      box.append(line);
+    }
+    if (pending.size === 0 && statusTimer) { clearInterval(statusTimer); statusTimer = null; }
+  }
+
+  function previewUrl() {
+    return WEB_APP + '/?preview=1' + (previewGroup ? '&group=' + previewGroup : '') + '&t=' + Date.now();
+  }
+  function loadPreview() {
+    previewLoaded = true;
+    $('#previewFrame').src = previewUrl();
+  }
+  function setPreviewGroup(panel) {
+    const g = PREVIEW_GROUP[panel];
+    if (!g || g === previewGroup) return;
+    previewGroup = g;
+    // 새로고침 없이 앱 화면만 바꾼다(앱은 어드민 주소에서 온 메시지만 받는다)
+    if (previewLoaded) $('#previewFrame').contentWindow?.postMessage({ type: 'mhz-preview', group: g }, WEB_APP);
+  }
+  // 보이지 않으면(로그아웃·좁은 창) 앱을 내려 소리도 끊고, 다시 보이면 새로 불러온다
+  const NARROW = matchMedia('(max-width: 1280px)'); // CSS 의 좁은 창 기준과 같게
+  const previewVisible = () => !NARROW.matches && !$('#preview').classList.contains('hidden');
+  function syncPreview() {
+    if (previewVisible()) { if (!previewLoaded) loadPreview(); }
+    else if (previewLoaded) { previewLoaded = false; $('#previewFrame').src = 'about:blank'; }
+  }
+  function showPreview(on) {
+    $('#preview').classList.toggle('hidden', !on);
+    document.body.classList.toggle('authed', on);
+    $('#sidebar').classList.toggle('hidden', !on);
+    setTimeout(syncPreview, 0); // 저장해 둔 탭(selectTab)의 대카테고리를 반영한 뒤
+  }
+  $('#previewOpen').href = WEB_APP;
+  $('#previewReload').addEventListener('click', () => { if (previewVisible()) loadPreview(); });
+  NARROW.addEventListener('change', syncPreview);
 
   function show(view) {
     $('#login').classList.toggle('hidden', view !== 'login');
     $('#app').classList.toggle('hidden', view !== 'app');
     $('#logout').classList.toggle('hidden', view !== 'app');
-    $('#sidebar').classList.toggle('hidden', view !== 'app');
-    document.body.classList.toggle('authed', view === 'app');
+    showPreview(view === 'app');
     if (view === 'login') $('#password').focus();
   }
 
@@ -700,6 +834,7 @@
     document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== panel));
     try { localStorage.setItem('mhz-admin-tab', panel); } catch {}
     name = panel;
+    setPreviewGroup(name);
     if (name === 'ads-asmr') loadAdChannels('asmr');
     if (name === 'ads-music') loadAdChannels('music');
     if (name === 'ads-youtube') loadAdChannels('youtube');
