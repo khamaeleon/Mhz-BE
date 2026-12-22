@@ -218,7 +218,6 @@
     <button type="button" data-sub="urls" aria-selected="true">라디오 채널 가이드</button>
     <button type="button" data-sub="guide-music" aria-selected="false">뮤직 채널 가이드</button>
     <button type="button" data-sub="guide-youtube" aria-selected="false">유튜브 채널 가이드</button>
-    <button type="button" data-sub="guide-splash" aria-selected="false">스플래시 시안</button>
   </nav>
 </aside>
 
@@ -244,25 +243,6 @@
   </section>
 
   <div id="app" class="hidden">
-    <div data-panel="guide-splash" class="hidden">
-      <section>
-        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
-          <h2>앱 스플래시 시안 (1·3·4번)</h2>
-          <div class="row" style="gap:8px">
-            <a href="/design/splash" target="_blank" rel="noopener"><button type="button">새 창으로 열기</button></a>
-            <a href="/design/splash?download=1"><button type="button">다운로드</button></a>
-          </div>
-        </div>
-        <p class="desc">로그인 없이 볼 수 있는 공개 주소 <code>/design/splash</code> 를 띄워요(밖에 전달할 때 이 주소를 보내면 돼요). 앱을 켤 때 나오는 움직이는 스플래시 후보예요. 배경은 Codex 이미지 생성, 로고는 앱 M6Hz 로고. 각 칸의 '다시 보기'로 처음부터 재생돼요. 2026-12-17 기준(2번 브랜드 블루는 제외).</p>
-        <ul class="desc">
-          <li><b>1. 밤하늘 + 주파수 튜닝</b> — 바늘이 세 번 만에 98.0MHz 를 찾고, 맞으면 로고가 선명해지며 ON AIR·전파 파동이 계속 퍼져요.</li>
-          <li><b>3. 스펙트럼 + 이퀄라이저</b> — 아래 스펙트럼이 출렁이고 로고가 음량계처럼 튀어 올라요.</li>
-          <li><b>4. 오로라 + 떨어지는 로고</b> — 로고 글자가 하늘에서 하나씩 떨어져 통통 튀며 자리 잡아요.</li>
-        </ul>
-        <iframe id="splashFrame" title="앱 스플래시 시안" style="width:100%;height:760px;border:1px solid var(--border);border-radius:12px;background:#202028"></iframe>
-      </section>
-    </div>
-
     <div data-panel="guide-music" class="hidden">
       <section class="guide">
         <h2>뮤직 채널 가이드 (인라이브) <span class="badge warn">제휴 전 · 개발용</span></h2>
@@ -826,7 +806,7 @@
 
   /* ---------- 탭 ---------- */
   // 하위 메뉴가 있는 위 탭: 채널 관리(라디오·뮤직·유튜브 채널), 가이드(라디오·뮤직·유튜브 채널 가이드)
-  const SUB_GROUPS = { ads: ['ads-radio', 'ads-music', 'ads-asmr', 'ads-youtube'], manage: ['channels', 'music', 'asmr', 'youtube'], guide: ['urls', 'guide-music', 'guide-youtube', 'guide-splash'] };
+  const SUB_GROUPS = { ads: ['ads-radio', 'ads-music', 'ads-asmr', 'ads-youtube'], manage: ['channels', 'music', 'asmr', 'youtube'], guide: ['urls', 'guide-music', 'guide-youtube'] };
   const currentSub = { ads: 'ads-radio', manage: 'channels', guide: 'urls' };
 
   /** name: 위 탭 이름(ads·manage·apk·guide) 또는 하위 화면 이름(channels·music·youtube·urls·guide-music·guide-youtube) */
@@ -855,8 +835,6 @@
     if (name === 'notices') loadNotices();
     if (name === 'faqs') loadFaqs();
     if (name === 'urls') loadChannelUrls();
-    // 스플래시 시안(3MB 남짓)은 처음 열 때만 불러온다
-    if (name === 'guide-splash' && !$('#splashFrame').src) $('#splashFrame').src = '/design/splash';
   }
 
 
@@ -1561,7 +1539,7 @@
     show('app');
     let tab = 'ads';
     try { tab = localStorage.getItem('mhz-admin-tab') || 'ads'; } catch {}
-    selectTab(['ads-radio', 'ads-music', 'ads-asmr', 'ads-youtube', 'notices', 'faqs', 'channels', 'music', 'asmr', 'youtube', 'apk', 'urls', 'guide-music', 'guide-youtube', 'guide-splash'].includes(tab) ? tab : 'ads');
+    selectTab(['ads-radio', 'ads-music', 'ads-asmr', 'ads-youtube', 'notices', 'faqs', 'channels', 'music', 'asmr', 'youtube', 'apk', 'urls', 'guide-music', 'guide-youtube'].includes(tab) ? tab : 'ads');
   }
 
   function bindSave(form, key) {

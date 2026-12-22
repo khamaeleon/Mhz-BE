@@ -11,7 +11,6 @@
 // GET /notices, GET /faqs           공지사항, FAQ
 // /admin                            어드민 웹페이지·API (src/admin/routes.js, ADMIN_PASSWORD 가 있을 때만)
 // /download                         테스트용 Android APK 다운로드 페이지 (src/download/routes.js)
-// /design/splash                    앱 스플래시 시안 공개 페이지(로그인 없음, noindex) (src/design/routes.js)
 // GET /artwork?src=                 잠금화면·알림 플레이어용 정사각형 아트워크 (src/artwork.js)
 // GET /music/inlive/live            인라이브 회원 라이브 방송 목록(공개 방만, 1분 캐시, 어드민에서 숨긴 방송국 제외) — 앱 뮤직 (src/music/inlive.js)
 // GET /music/settings               어드민에서 숨긴 인스테이션 채널 id 목록 (앱이 뮤직 목록에서 뺀다)
@@ -24,7 +23,6 @@ import Fastify from 'fastify';
 import adminRoutes from './admin/routes.js';
 import artworkRoutes from './artwork.js';
 import downloadRoutes from './download/routes.js';
-import designRoutes from './design/routes.js';
 import { pool, query, queryOne } from './db.js';
 import { filterHiddenLive } from './music/channels.js';
 import { createLiveCache, fetchLiveRooms } from './music/inlive.js';
@@ -73,7 +71,7 @@ const LATEST_SONG = `
 // 어드민·다운로드는 제외 — 어드민은 따로 Origin 을 검사한다.
 app.addHook('onRequest', async (req, reply) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return;
-  if (req.url.startsWith('/admin') || req.url.startsWith('/download') || req.url.startsWith('/design')) return;
+  if (req.url.startsWith('/admin') || req.url.startsWith('/download')) return;
   reply.header('access-control-allow-origin', '*');
 });
 
@@ -253,7 +251,6 @@ app.get('/music/youtube/embed/:kind/:id', async (req, reply) => {
 
 await app.register(adminRoutes, { getLiveRooms: () => inliveLive.get() });
 await app.register(downloadRoutes);
-await app.register(designRoutes);
 await app.register(artworkRoutes);
 await app.register(streamRoutes);
 

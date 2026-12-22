@@ -11,7 +11,6 @@
 // PUT  /admin/api/apk/chunk?id=&offset=  (application/octet-stream, 768KB 이하) 조각 이어 붙이기
 // POST /admin/api/apk/finish {id}     다 받았으면 공개 다운로드(GET /download)의 파일을 바꾼다
 //   조각으로 나누는 이유: 앞단 nginx 의 요청 크기 제한(기본 1MB)을 설정 변경 없이 피하려고
-// 가이드 > 스플래시 시안 탭은 공개 페이지 /design/splash 를 iframe 으로 띄운다 (src/design/routes.js)
 // GET  /admin/api/channels            채널 목록(활성 여부 포함)
 // PUT  /admin/api/channels/:id {is_active}   채널 켜기/끄기 — 끄면 GET /channels·검색·수집에서 빠지고 앱 목록에서 숨는다
 // /admin/api/notices..., /admin/api/faqs...   공지사항·FAQ 작성·수정·게시·순서 (src/admin/notices.js, faqs.js)

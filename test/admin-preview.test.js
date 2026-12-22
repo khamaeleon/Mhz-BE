@@ -14,7 +14,7 @@ test('웹 앱 주소: 없거나 http(s) 가 아니면 기본 주소', () => {
 
 test('CSP 는 웹 앱만 iframe 으로 허용하고 나머지는 그대로', () => {
   const csp = adminCsp('https://mhz.adpilot.co.kr');
-  assert.match(csp, /frame-src 'self' https:\/\/mhz\.adpilot\.co\.kr(;|$)/);
+  assert.match(csp, /frame-src https:\/\/mhz\.adpilot\.co\.kr(;|$)/);
   assert.match(csp, /frame-ancestors 'self' https:\/\/admin\.adpilot\.co\.kr(;|$)/);
   assert.match(csp, /default-src 'self'/);
 });
