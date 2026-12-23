@@ -7,6 +7,8 @@
 // 검색은 YouTube Data API v3 search.list (요청 1번에 100 유닛, 기본 하루 10,000 유닛 → 하루 약 100번).
 // 키는 .env 의 YOUTUBE_API_KEY.
 
+import { createHash } from 'node:crypto';
+
 const API = 'https://www.googleapis.com/youtube/v3';
 const TIMEOUT_MS = 8000;
 
@@ -261,12 +263,68 @@ export function parseAddBody(body) {
 }
 
 /**
+ * 앱 상단 플레이어의 재생·일시정지 버튼과 유튜브 플레이어를 잇는 스크립트 (유튜브 IFrame API 와 같은 메시지, 외부 스크립트 없음).
+ * - 받기: 앱(WebView)은 이 창에, 웹 앱은 부모 창에서 { type: 'mhz-yt', command: 'play' | 'pause' }
+ * - 보내기: { type: 'mhz-yt', state, time, duration } — state 는 유튜브 값(1 재생, 2 일시정지, 3 버퍼링, 0 끝). 시간은 1초 단위
+ */
+const EMBED_SCRIPT = `
+(function () {
+  var YT = 'https://www.youtube.com';
+  var frame = document.querySelector('iframe');
+  var state = -1, time = 0, duration = 0, last = '', connected = false;
+  function toPlayer(message) { frame.contentWindow.postMessage(JSON.stringify(message), YT); }
+  function report() {
+    var key = [state, time, duration].join();
+    if (key === last) return;
+    last = key;
+    var out = { type: 'mhz-yt', state: state, time: time, duration: duration };
+    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(out));
+    else if (window.parent !== window) window.parent.postMessage(out, '*');
+  }
+  window.addEventListener('message', function (e) {
+    var data = e.data;
+    if (e.source === frame.contentWindow) {
+      if (e.origin !== YT) return;
+      try { data = JSON.parse(data); } catch (err) { return; }
+      if (!data) return;
+      connected = true;
+      var info = data.info;
+      if (data.event === 'onStateChange' && typeof info === 'number') state = info;
+      if (info && typeof info === 'object') {
+        if (typeof info.playerState === 'number') state = info.playerState;
+        if (typeof info.currentTime === 'number') time = Math.floor(info.currentTime);
+        if (typeof info.duration === 'number') duration = Math.floor(info.duration);
+      }
+      report();
+      return;
+    }
+    if (!data || data.type !== 'mhz-yt') return;
+    if (data.command === 'play') toPlayer({ event: 'command', func: 'playVideo', args: [] });
+    if (data.command === 'pause') toPlayer({ event: 'command', func: 'pauseVideo', args: [] });
+  });
+  var timer = setInterval(function () {
+    if (connected) return clearInterval(timer);
+    toPlayer({ event: 'listening', id: 1, channel: 'widget' });
+  }, 250);
+})();
+`;
+
+/** 이 페이지는 위 스크립트만 실행한다 */
+export const EMBED_CSP = [
+  "default-src 'none'",
+  `script-src 'sha256-${createHash('sha256').update(EMBED_SCRIPT).digest('base64')}'`,
+  "style-src 'unsafe-inline'",
+  'frame-src https://www.youtube.com',
+  "base-uri 'none'",
+].join('; ');
+
+/**
  * 앱 WebView 가 띄우는 재생 페이지. 공식 퍼가기 플레이어 하나만 화면에 꽉 차게 넣는다.
  * ytId 는 YT_ID_RE 로 검사한 값만 들어간다(HTML 에 그대로 넣으므로).
  */
 export function embedPage({ kind, ytId }) {
   if (!KINDS.includes(kind) || !YT_ID_RE.test(ytId)) throw new Error('잘못된 유튜브 id');
-  const common = 'playsinline=1&amp;autoplay=1&amp;rel=0&amp;modestbranding=1';
+  const common = 'playsinline=1&amp;autoplay=1&amp;rel=0&amp;modestbranding=1&amp;enablejsapi=1';
   const src =
     kind === 'playlist'
       ? `https://www.youtube.com/embed/videoseries?list=${ytId}&amp;${common}`
@@ -285,6 +343,7 @@ export function embedPage({ kind, ytId }) {
 </head>
 <body>
 <iframe src="${src}" title="YouTube" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+<script>${EMBED_SCRIPT}</script>
 </body>
 </html>`;
 }

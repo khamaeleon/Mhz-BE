@@ -1,4 +1,5 @@
 // 실행: npm test
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -7,6 +8,7 @@ import Fastify from 'fastify';
 import youtubeAdminRoutes from '../src/admin/youtube.js';
 import {
   checkEmbeddable,
+  EMBED_CSP,
   embedPage,
   mapSearchItems,
   parseAddBody,
@@ -134,6 +136,15 @@ test('앱용 재생 페이지: 공식 퍼가기 주소, id 는 그대로 넣지 
   assert.match(html, /playsinline=1/);
   assert.match(embedPage({ kind: 'video', ytId: 'JJx_WQXOeK0' }), /src="https:\/\/www\.youtube\.com\/embed\/JJx_WQXOeK0\?/);
   assert.throws(() => embedPage({ kind: 'video', ytId: '"><script>' }));
+});
+
+test('앱용 재생 페이지: 앱 버튼으로 조작할 수 있고, CSP 는 그 스크립트만 허용', () => {
+  const html = embedPage({ kind: 'video', ytId: 'JJx_WQXOeK0' });
+  assert.match(html, /enablejsapi=1/);
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const hash = createHash('sha256').update(script).digest('base64');
+  assert.ok(EMBED_CSP.includes(`script-src 'sha256-${hash}'`));
+  new Function(script); // 문법 오류가 없는지
 });
 
 /* ---------- 어드민 라우트 (가짜 DB·가짜 fetch) ---------- */

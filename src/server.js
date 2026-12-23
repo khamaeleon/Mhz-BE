@@ -29,7 +29,7 @@ import { filterHiddenLive } from './music/channels.js';
 import { createLiveCache, fetchLiveRooms } from './music/inlive.js';
 import { legacySettings } from './music/instation.js';
 import podcastRoutes from './music/podcasts.js';
-import { embedPage, KINDS, YT_ID_RE } from './music/youtube.js';
+import { EMBED_CSP, embedPage, KINDS, YT_ID_RE } from './music/youtube.js';
 import streamRoutes from './stream.js';
 import noticeRoutes from './notices.js';
 import faqRoutes from './faqs.js';
@@ -246,10 +246,7 @@ app.get('/music/youtube/embed/:kind/:id', async (req, reply) => {
   // 아무 영상이나 띄우는 페이지가 되지 않게, 어드민에서 등록해 켜 둔 것만
   const row = await queryOne('select 1 from music_youtube where kind = $1 and yt_id = $2 and is_active', [kind, id]);
   if (!row) return reply.code(404).send({ error: '없는 항목이에요' });
-  reply.header(
-    'content-security-policy',
-    "default-src 'none'; style-src 'unsafe-inline'; frame-src https://www.youtube.com; base-uri 'none'",
-  );
+  reply.header('content-security-policy', EMBED_CSP);
   reply.header('cache-control', 'public, max-age=300');
   return reply.type('text/html; charset=utf-8').send(embedPage({ kind, ytId: id }));
 });
