@@ -264,7 +264,7 @@ export function parseAddBody(body) {
 
 /**
  * 앱 상단 플레이어의 재생·일시정지 버튼과 유튜브 플레이어를 잇는 스크립트 (유튜브 IFrame API 와 같은 메시지, 외부 스크립트 없음).
- * - 받기: 앱(WebView)은 이 창에, 웹 앱은 부모 창에서 { type: 'mhz-yt', command: 'play' | 'pause' }
+ * - 받기: 앱(WebView)은 이 창에, 웹 앱은 부모 창에서 { type: 'mhz-yt', command: 'play' | 'pause' | 'seek', time? } — time 은 옮길 위치(초)
  * - 보내기: { type: 'mhz-yt', state, time, duration } — state 는 유튜브 값(1 재생, 2 일시정지, 3 버퍼링, 0 끝). 시간은 1초 단위
  */
 const EMBED_SCRIPT = `
@@ -301,6 +301,7 @@ const EMBED_SCRIPT = `
     if (!data || data.type !== 'mhz-yt') return;
     if (data.command === 'play') toPlayer({ event: 'command', func: 'playVideo', args: [] });
     if (data.command === 'pause') toPlayer({ event: 'command', func: 'pauseVideo', args: [] });
+    if (data.command === 'seek' && typeof data.time === 'number' && data.time >= 0) toPlayer({ event: 'command', func: 'seekTo', args: [data.time, true] });
   });
   var timer = setInterval(function () {
     if (connected) return clearInterval(timer);
