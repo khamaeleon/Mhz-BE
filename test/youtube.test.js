@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import Fastify from 'fastify';
+import sharp from 'sharp';
 
 import youtubeAdminRoutes from '../src/admin/youtube.js';
 import {
@@ -154,19 +155,19 @@ function fakeDb(rows = []) {
   const query = async (sql, params = []) => {
     calls.push({ sql, params });
     if (/^\s*select kind, yt_id from music_youtube/i.test(sql)) return rows.map((r) => ({ kind: r.kind, yt_id: r.yt_id }));
-    if (/^\s*select \* from music_youtube/i.test(sql)) return rows;
+    if (/^\s*select \*[\s\S]* from music_youtube order/i.test(sql)) return rows;
     if (/^\s*insert into music_youtube/i.test(sql)) return [{ id: 7, kind: params[0], yt_id: params[1], title: params[2] }];
-    if (/^\s*update music_youtube/i.test(sql)) return params[0] === 404 ? [] : [{ id: params[0] }];
+    if (/^\s*(with [\s\S]*)?update music_youtube/i.test(sql)) return params[0] === 404 ? [] : [{ id: params[0] }];
     if (/^\s*delete from music_youtube/i.test(sql)) return params[0] === 404 ? [] : [{ id: params[0] }];
     return [];
   };
   return { query, calls };
 }
 
-async function appWith({ rows, apiKey = 'KEY', fetchFn } = {}) {
+async function appWith({ rows, apiKey = 'KEY', geminiKey, fetchFn } = {}) {
   const db = fakeDb(rows);
   const app = Fastify();
-  await app.register(youtubeAdminRoutes, { query: db.query, apiKey, fetchFn });
+  await app.register(youtubeAdminRoutes, { query: db.query, apiKey, geminiKey, fetchFn });
   return { app, db };
 }
 
@@ -309,4 +310,60 @@ test('검색 API: 방식별 동작 — 없는 핸들 404, 잘못된 주소 400, 
   const res = await app.inject({ url: '/admin/api/youtube/search?mode=url&type=playlist&q=' + encodeURIComponent('https://youtu.be/JJx_WQXOeK0') });
   assert.equal(res.statusCode, 200);
   assert.deepEqual(res.json().items.map((i) => [i.kind, i.ytId, i.registered]), [['video', 'JJx_WQXOeK0', true]]);
+});
+
+/* ---------- 제목·이미지 수정 (AI 이미지) ---------- */
+
+const jpegOf = (width, height) => sharp({ create: { width, height, channels: 3, background: '#336699' } }).jpeg().toBuffer();
+
+test('제목 수정: 앞뒤 공백을 빼고 저장, 비었거나 200자를 넘으면 400', async () => {
+  const { app, db } = await appWith();
+  const put = (title) => app.inject({ method: 'PUT', url: '/admin/api/youtube/3', payload: { title } });
+  assert.equal((await put('  새 제목 ')).statusCode, 200);
+  assert.equal(db.calls.at(-1).params[3], '새 제목');
+  for (const bad of ['  ', 'a'.repeat(201), 5, null]) assert.equal((await put(bad)).statusCode, 400);
+});
+
+test('AI 이미지 만들기: 16:9 로 요청하고 1280×720 JPEG 로 돌려준다. 저장은 하지 않는다', async () => {
+  const data = (await jpegOf(400, 300)).toString('base64');
+  let sent;
+  const fetchFn = async (url, init) => {
+    sent = { url, init, body: JSON.parse(init.body) };
+    return new Response(JSON.stringify({ steps: [{ type: 'thought' }, { type: 'model_output', content: [{ type: 'image', data }] }] }));
+  };
+  const { app, db } = await appWith({ geminiKey: 'G-KEY', fetchFn });
+  const res = await app.inject({ method: 'POST', url: '/admin/api/youtube/3/image/generate', payload: { prompt: '밤의 재즈 바' } });
+  assert.equal(res.statusCode, 200);
+  const meta = await sharp(Buffer.from(res.json().image, 'base64')).metadata();
+  assert.deepEqual([meta.format, meta.width, meta.height], ['jpeg', 1280, 720]);
+  assert.equal(sent.init.headers['x-goog-api-key'], 'G-KEY');
+  assert.ok(!sent.url.includes('G-KEY'));
+  assert.equal(sent.body.input[0].text, '밤의 재즈 바');
+  assert.equal(sent.body.response_format.aspect_ratio, '16:9');
+  assert.equal(db.calls.length, 0);
+});
+
+test('AI 이미지 만들기: 키 없음 503, 빈 설명 400, 이미지가 없거나 오류면 502', async () => {
+  const post = async (options, prompt = '설명') => {
+    const { app } = await appWith(options);
+    return app.inject({ method: 'POST', url: '/admin/api/youtube/3/image/generate', payload: { prompt } });
+  };
+  assert.equal((await post({ geminiKey: '' })).statusCode, 503);
+  assert.equal((await post({ geminiKey: 'K' }, ' ')).statusCode, 400);
+  assert.equal((await post({ geminiKey: 'K', fetchFn: async () => new Response('{"steps":[]}') })).statusCode, 502);
+  const denied = await post({ geminiKey: 'K', fetchFn: async () => new Response('{"error":{"message":"API key not valid","status":"INVALID_ARGUMENT"}}', { status: 400 }) });
+  assert.equal(denied.statusCode, 502);
+  assert.match(denied.json().error, /API key not valid/);
+});
+
+test('이미지 저장: 공개 주소로 바꾸고, 이미지가 아니면 400, 없는 항목은 404', async () => {
+  const { app, db } = await appWith();
+  const put = (id, image) =>
+    app.inject({ method: 'PUT', url: `/admin/api/youtube/${id}/image`, payload: { image }, headers: { host: 'mhz.example.com', 'x-forwarded-proto': 'https' } });
+  assert.equal((await put(3, (await jpegOf(400, 300)).toString('base64'))).statusCode, 200);
+  assert.match(db.calls.at(-1).params[2], /^https:\/\/mhz\.example\.com\/music\/youtube\/image\/3\?v=\d+$/);
+  const before = db.calls.length;
+  for (const bad of [undefined, '', 5, Buffer.from('글자').toString('base64')]) assert.equal((await put(3, bad)).statusCode, 400);
+  assert.equal(db.calls.length, before);
+  assert.equal((await put(404, null)).statusCode, 404);
 });

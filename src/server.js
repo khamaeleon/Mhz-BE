@@ -17,6 +17,7 @@
 // GET /music/settings               예전 앱 버전용: 숨긴 인스테이션 id 와 순서 (src/music/instation.js)
 // GET /music/youtube                 어드민에서 고른 유튜브 재생목록·영상 (src/music/youtube.js)
 // GET /music/youtube/embed/:kind/:id 앱 WebView 용 유튜브 공식 퍼가기 플레이어 페이지 (등록·노출 중인 것만)
+// GET /music/youtube/image/:id       어드민에서 바꾼 유튜브 대표 이미지 (src/music/youtube-image.js)
 // GET /stream/mbc/:channel          웹(브라우저)용 MBC 스트림 주소 (MBC 조회 API 가 CORS 를 막아서, src/stream.js)
 
 import Fastify from 'fastify';
@@ -29,6 +30,7 @@ import { filterHiddenLive } from './music/channels.js';
 import { createLiveCache, fetchLiveRooms } from './music/inlive.js';
 import { legacySettings } from './music/instation.js';
 import podcastRoutes from './music/podcasts.js';
+import youtubeImageRoutes from './music/youtube-image.js';
 import { EMBED_CSP, embedPage, KINDS, YT_ID_RE } from './music/youtube.js';
 import streamRoutes from './stream.js';
 import noticeRoutes from './notices.js';
@@ -255,6 +257,7 @@ await app.register(adminRoutes, { getLiveRooms: () => inliveLive.get() });
 await app.register(downloadRoutes);
 await app.register(artworkRoutes);
 await app.register(streamRoutes);
+await app.register(youtubeImageRoutes, { query });
 
 app.setErrorHandler((err, req, reply) => {
   req.log.error(err);
